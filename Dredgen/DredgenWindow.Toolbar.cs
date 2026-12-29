@@ -51,6 +51,13 @@ internal sealed partial class DredgenWindow
         var jobWidth = limit - left - labelWidth - ToolboxHelp.InlineWidth - 4.61f * em;
         var box = (wide ? 1.87f : 1.63f) * em;
         var nameWidth = ImGui.CalcTextSize(name).X;
+        if (!wide && jobWidth >= 1.5f * em)
+        {
+            var badgeSize = Math.Min(jobWidth - .5f * em, 2.05f * em);
+            Brand(DredgenTheme.Current, new(left + badgeSize * .5f, first), badgeSize, 0xFFFFFFFF);
+            left += badgeSize + .5f * em;
+            jobWidth -= badgeSize + .5f * em;
+        }
         if (jobWidth >= nameWidth + box + .55f * em)
         {
             var start = new Vector2(left, first - box * .5f);

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
 using LocalToolkit.Styling;
 
 namespace LocalToolkit;
@@ -10,7 +11,7 @@ internal sealed partial class DredgenWindow
     {
         ToolboxUi.Section("DREDGEN   ·   界面主题");
         var em = ImGui.GetFontSize();
-        var size = new Vector2(Math.Max(6.7f * em, ImGui.CalcTextSize(DredgenTheme.At(DredgenTheme.Crucible).Name).X + em), 4.08f * em);
+        var size = new Vector2(Math.Max(8.0f * em, ImGui.CalcTextSize(DredgenTheme.At(DredgenTheme.Crucible).Name).X + em), 5.5f * em);
         var draw = ImGui.GetWindowDrawList();
         for (var i = DredgenTheme.Den; i <= DredgenTheme.Gambit; ++i)
         {
@@ -44,87 +45,167 @@ internal sealed partial class DredgenWindow
         ImGui.Spacing();
     }
 
-    // All three marks are drawn in screen space. The picker and the page heading
-    // use the same artwork, clipped to the measured space left by text.
-    private static void Pattern(int theme, Vector2 a, Vector2 b, Dictionary<string, uint>? preview = null)
+    internal string? DirectorImagePath { get; init; }
+    private long nextDirectorLoad;
+
+    // The rail, compact toolbar, heading and each preview share the same artwork.
+    // Keep a distinct, readable symbol while a texture loads or if it is unavailable.
+    private void Brand(int theme, Vector2 center, float size, uint tint)
+    {
+        if (size < 1 || (tint >> 24) == 0) return;
+        if (TryDrawBadge(theme, center, size, tint)) return;
+        var glyph = theme switch
+        {
+            DredgenTheme.Crucible => Glyph.Flame,
+            DredgenTheme.Gambit => Glyph.Target,
+            _ => Glyph.Swords,
+        };
+        var color = (DredgenTheme.Ink(DredgenTheme.At(theme).Accent) & 0x00ffffff) | (tint & 0xff000000);
+        Icon(glyph, center, size * .68f, color);
+    }
+
+    // The Director image is local and optional. Both color emblems come from the
+    // same 1920 x 1080 original. Do not tint the art or include the connecting rule.
+    private static Vector2? DirectorOrigin(int theme, int width, int height) => (theme, width, height) switch
+    {
+        (DredgenTheme.Crucible, 1920, 1080) => new(787, 897.5f),
+        (DredgenTheme.Gambit, 1920, 1080) => new(911.5f, 897.5f),
+        _ => null,
+    };
+
+    private bool TryDrawBadge(int theme, Vector2 center, float size, uint tint)
+    {
+        var wolf = theme == DredgenTheme.Den;
+        ref var retry = ref (wolf ? ref nextIconLoad : ref nextDirectorLoad);
+        if (textures == null || Environment.TickCount64 < retry || (!wolf && DirectorImagePath == null))
+            return false;
+        try
+        {
+            var image = wolf
+                ? textures.GetFromManifestResource(typeof(DredgenWindow).Assembly, "Dredgen.Art.Wolf.png")
+                : textures.GetFromFile(DirectorImagePath!);
+            if (image.GetWrapOrDefault() is not { } texture) return false;
+            var draw = ImGui.GetWindowDrawList();
+            var edge = MathF.Round(size);
+            var origin = DredgenTheme.Snap(center - new Vector2(edge * .5f));
+            if (wolf)
+            {
+                draw.AddImage(texture.Handle, origin, origin + new Vector2(edge), Vector2.Zero, Vector2.One, tint);
+                return true;
+            }
+
+            if (DirectorOrigin(theme, texture.Width, texture.Height) is not { } offset) return false;
+            var dimensions = new Vector2(texture.Width, texture.Height);
+            var unit = edge / 96f;
+            // Three adjacent trapezoids follow the sides of each hexagon.
+            void Band(float x0, float y0, float x1, float y1)
+            {
+                var a = new Vector2(x0, y0);
+                var b = new Vector2(96 - x0, y0);
+                var c = new Vector2(96 - x1, y1);
+                var e = new Vector2(x1, y1);
+                draw.AddImageQuad(texture.Handle, origin + a * unit, origin + b * unit,
+                    origin + c * unit, origin + e * unit, (offset + a) / dimensions, (offset + b) / dimensions,
+                    (offset + c) / dimensions, (offset + e) / dimensions, tint);
+            }
+            Band(29, 0, .8f, 20);
+            Band(.8f, 20, .8f, 76);
+            Band(.8f, 76, 29, 96);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            retry = Environment.TickCount64 + 10000;
+            log?.Warning("界面徽记加载失败，{Error}", DiagnosticPrivacy.Error(ex));
+            return false;
+        }
+    }
+
+    private void Pattern(int theme, Vector2 a, Vector2 b, Dictionary<string, uint>? preview = null)
     {
         var draw = ImGui.GetWindowDrawList();
-        var s = DredgenTheme.At(theme);
-        var w = b.X - a.X;
-        var h = b.Y - a.Y;
+        var style = DredgenTheme.At(theme);
+        float w = b.X - a.X, h = b.Y - a.Y;
         if (w < 1 || h < 1) return;
-        var mid = new Vector2(b.X - Math.Min(w * .4f, h * 1.45f), a.Y + .5f * h);
-        uint Decoration(uint rgb, uint alpha) => preview == null
-            ? Surface(UiPart.Decoration, rgb, alpha)
-            : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Decoration), DredgenTheme.Ink(rgb, alpha));
-        var ink = Decoration(s.Accent, 158);
-        var dim = Decoration(s.Accent, 62);
-        var spark = Decoration(s.Highlight, 200);
-        if (((ink | dim | spark) >> 24) == 0) return;
+        var small = preview != null;
+        var mid = new Vector2(small ? (a.X + b.X) * .5f : b.X - Math.Min(w * .43f, h * 1.5f), a.Y + h * .5f);
+        float diameter = Math.Min(w * .82f, h * (small ? .92f : .90f));
+        uint tone = small
+            ? preview!.GetValueOrDefault(UiPaint.Key(theme, UiPart.Decoration), DredgenTheme.Ink(style.Accent))
+            : UiPaint.Ink(UiPart.Decoration, DredgenTheme.Ink(style.Accent));
+        if ((tone >> 24) == 0) return;
+        uint Band(float opacity) => (tone & 0xffffffu) | (uint)MathF.Round((tone >> 24) * opacity) << 24;
         draw.PushClipRect(a, b, true);
         try
         {
-            if (theme == DredgenTheme.Crucible)
+            float x = mid.X, y = mid.Y;
+            float spacing = diameter * .49f;
+            draw.AddRectFilledMultiColor(a, b, 0, Band(.075f), Band(.065f), 0);
+            var accent = Band(.45f);
+            var faint = Band(.18f);
+            if (theme == DredgenTheme.Den)
             {
-                // Inclined cuts into a hot rim with a three-tier central flame.
-                for (var x = b.X; x > a.X - h; x -= h * .51f)
+                Span<Vector2> p = stackalloc Vector2[ContourSamples];
+                for (int j = 0; j < Contours.Length; j += small ? 2 : 1)
                 {
-                    draw.AddLine(new(x, b.Y), new(x + h * .48f, a.Y), dim, .115f * h);
-                    draw.AddLine(new(x + h * .14f, b.Y), new(x + h * .62f, a.Y), dim);
+                    for (int i = 0; i < ContourSamples; i++) p[i] = new(a.X + w * i / (ContourSamples - 1), a.Y + h * Contours[j][i]);
+                    draw.AddPolyline(ref p[0], p.Length, j % 4 == 0 ? accent : faint, ImDrawFlags.None, 1f);
                 }
-                var inset = preview == null ? Surface(UiPart.Header, s.Base, 228)
-                    : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Window), DredgenTheme.Ink(s.Base, 228));
-                draw.AddCircleFilled(mid, .46f * h, inset, 32);
-                draw.AddCircle(mid, .46f * h, ink, 32, 1.4f);
-                for (var i = 0; i < 3; ++i)
-                {
-                    var tip = mid + new Vector2(0, h * (-.31f + i * .18f));
-                    var side = h * (.28f - .046f * i);
-                    var color = i == 0 ? spark : ink;
-                    draw.AddLine(tip + new Vector2(-side, h * .22f), tip, color, h * .065f);
-                    draw.AddLine(tip, tip + new Vector2(side, h * .22f), color, h * .065f);
-                }
-            }
-            else if (theme == DredgenTheme.Gambit)
-            {
-                // Interlocking lozenges orbiting the central counter.
-                for (var x = mid.X + h * 2; x > a.X - h; x -= .5f * h)
-                    Diamond(draw, new(x, mid.Y), h * .7f, h * .46f, dim);
-                for (var side = -1; side <= 1; side += 2)
-                {
-                    var p = mid + new Vector2(side * h * .32f, 0);
-                    draw.AddCircle(p, h * .28f, ink, 32, 1.4f);
-                    draw.AddCircleFilled(p, h * .052f, spark, 10);
-                }
-                Diamond(draw, mid, h * .26f, h * .43f, ink);
-                Diamond(draw, mid, h * .15f, h * .24f, spark);
+                draw.AddCircleFilled(mid, diameter * .47f, DredgenTheme.Ink(style.Base, 216 * (tone >> 24) / 255), 48);
             }
             else
             {
-                Span<Vector2> points = stackalloc Vector2[ContourSamples];
-                for (var row = 0; row < Contours.Length; ++row)
+                // Faint angular wing bands for the Crucible. Woven orbit lines for Gambit.
+                Span<Vector2> wave = stackalloc Vector2[49];
+                for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    var profile = Contours[row];
-                    for (var i = 0; i < ContourSamples; ++i)
-                        points[i] = new(a.X + w * i / (ContourSamples - 1), a.Y + profile[i] * h);
-                    draw.AddPolyline(ref points[0], ContourSamples, row % 5 == 0 ? ink : dim,
-                        ImDrawFlags.None, 1f);
+                    float tip = x + sign * spacing;
+                    var side = sign < 0 ? a.X : b.X;
+                    float length = MathF.Abs(side - tip);
+                    if (length <= 1) continue;
+                    for (int k = -3; k <= 3; k++)
+                    {
+                        if (k == 0) continue;
+                        var dir = Math.Sign(k);
+                        var start = new Vector2(tip - MathF.Abs(k) * .02f * h * sign, y + k * h * .075f);
+                        if (theme == DredgenTheme.Crucible)
+                        {
+                            float lift = h * (.16f + .052f * MathF.Abs(k));
+                            float reach = Math.Min(length, lift * 1.7f);
+                            var corner = start + new Vector2(sign * reach, dir * reach * .58f);
+                            draw.AddLine(start, corner, Math.Abs(k) == 1 ? accent : faint, 1.3f);
+                            draw.AddLine(corner, new(side, corner.Y), faint);
+                            if (length > h * 1.4f)
+                                draw.AddLine(new(tip + sign * (h * .6f + reach), corner.Y), new(tip + sign * (h * 1.4f + reach), corner.Y), accent);
+                        }
+                        else
+                        {
+                            wave[0] = start;
+                            for (int j = 1; j <= 48; j++)
+                            {
+                                float u = j * length / 48;
+                                var angle = u / h * 3.65f;
+                                wave[j] = new(tip + sign * u, y + h * dir * (MathF.Abs(k) * .075f * MathF.Cos(angle) + .19f * MathF.Sin(angle)));
+                            }
+                            draw.AddPolyline(ref wave[0], wave.Length, Math.Abs(k) == 1 ? accent : faint, ImDrawFlags.None, 1f);
+                        }
+                    }
+                    draw.AddLine(new(tip, y), new(side, y), Band(.63f));
+                    if (length > h * .75f)
+                    {
+                        var center = new Vector2(tip + sign * .5f * h, y);
+                        draw.AddCircleFilled(center, 1.8f, Band(.88f), 8);
+                        draw.AddCircle(center, 4.5f, Band(.28f), 16);
+                    }
                 }
             }
-            var fade = preview == null ? Surface(UiPart.Header, s.Base, 180)
-                : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Window), DredgenTheme.Ink(s.Base, 180));
-            draw.AddRectFilledMultiColor(a, new(a.X + w * .38f, b.Y), fade, 0, 0, fade);
+            if (!small)
+            {
+                var baseColor = Surface(UiPart.Header, style.Panel, 235);
+                draw.AddRectFilledMultiColor(a, new(a.X + w * .38f, b.Y), baseColor, 0, 0, baseColor);
+            }
+            Brand(theme, mid, diameter, (tone & 0xff000000) | 0x00ffffff);
         }
         finally { draw.PopClipRect(); }
-    }
-
-    private static void Diamond(ImDrawListPtr draw, Vector2 center, float width, float height, uint ink)
-    {
-        var x = new Vector2(width, 0);
-        var y = new Vector2(0, height);
-        draw.AddLine(center - x, center - y, ink);
-        draw.AddLine(center - y, center + x, ink);
-        draw.AddLine(center + x, center + y, ink);
-        draw.AddLine(center + y, center - x, ink);
     }
 }

@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using LocalToolkit.Styling;
-using Dalamud.Interface.Textures;
 using Page = LocalToolkit.MaintenancePanel.PvpPage;
 
 namespace LocalToolkit;
@@ -174,26 +173,7 @@ internal sealed partial class DredgenWindow
         draw.AddLine(new(left, pos.Y + brand), new(right, pos.Y + brand), Line);
         var iconSize = Math.Min(brand * .72f, size.X * .25f);
         var wordmark = left + iconSize + em * .6f;
-        var badge = new Vector2(left + .18f * em, brandY - iconSize * .5f);
-        var hasIcon = false;
-        if (textures != null && Environment.TickCount64 >= nextIconLoad)
-        {
-            try
-            {
-                var icon = textures.GetFromManifestResource(typeof(DredgenWindow).Assembly, "Dredgen.Art.Wolf.png");
-                if (icon.GetWrapOrDefault() is { } wolf)
-                {
-                    draw.AddImage(wolf.Handle, badge, badge + new Vector2(iconSize), Vector2.Zero, Vector2.One, 0xFFFFFFFF);
-                    hasIcon = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                nextIconLoad = Environment.TickCount64 + 10000;
-                log?.Warning("狼首徽记加载失败，{Error}", DiagnosticPrivacy.Error(ex));
-            }
-        }
-        if (!hasIcon) Icon(Glyph.Swords, badge + new Vector2(iconSize * .5f), iconSize * .68f, Accent);
+        Brand(DredgenTheme.Current, new(left + .18f * em + iconSize * .5f, brandY), iconSize, 0xFFFFFFFF);
         const string title = "DREDGEN";
         Text(new(wordmark, brandY - (compact ? 0 : .61f * em)), title, Heading);
         if (!compact)
