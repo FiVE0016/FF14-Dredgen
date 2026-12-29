@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 using Page = LocalToolkit.MaintenancePanel.PvpPage;
 
 namespace LocalToolkit;
@@ -12,7 +13,7 @@ internal sealed partial class DredgenWindow
     {
         var draw = ImGui.GetWindowDrawList();
         var edge = pos + new Vector2(width, height);
-        draw.AddRectFilled(pos, edge, Surface(Skin.Base, 64));
+        draw.AddRectFilled(pos, edge, Surface(UiPart.Header, Skin.Base, 176));
         draw.AddLine(new(pos.X, edge.Y - 1), edge - Vector2.UnitY, Line);
         var first = pos.Y + height * (wide ? .5f : .25f);
         var mid = wide ? first : pos.Y + height * .75f;
@@ -31,7 +32,7 @@ internal sealed partial class DredgenWindow
             if (Tool(Glyph.Window, close - new Vector2(2 * slot, 0), em, "切换战斗小窗", combat.QuickOpen))
                 ToggleQuick();
         }
-        if (Tool(Glyph.Gear, new(right - slot * (wide ? .5f : 1.5f), first), em, "界面主题、透明度与鼠标穿透"))
+        if (Tool(Glyph.Gear, new(right - slot * (wide ? .5f : 1.5f), first), em, "主题、界面配色、透明度与鼠标穿透"))
             ImGui.OpenPopup("##appearance");
         if (wide) right -= slot;
         if (Tool(Glyph.Book, new(right - slot * .5f, mid), em, "使用说明", view == View.Manual))
@@ -53,7 +54,7 @@ internal sealed partial class DredgenWindow
         if (jobWidth >= nameWidth + box + .55f * em)
         {
             var start = new Vector2(left, first - box * .5f);
-            draw.AddRectFilled(start, start + new Vector2(box), Surface(Skin.Hover, 168), .3f * em);
+            draw.AddRectFilled(start, start + new Vector2(box), Surface(UiPart.Decoration, Skin.Hover, 168), .3f * em);
             Icon(job switch
             {
                 19 or 21 or 32 or 37 => Glyph.Shield,
@@ -83,10 +84,12 @@ internal sealed partial class DredgenWindow
         var r = em * .61f;
         var a = new Vector2(switchStart, first - r);
         var b = new Vector2(switchEnd, first + r);
-        if (active) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(Skin.Accent, 42), r + 2);
-        draw.AddRectFilled(a, b, DredgenTheme.Ink(active ? Skin.Pressed : Skin.Raised), r);
+        if (active) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(UiPart.Decoration, Skin.Accent, 42), r + 2);
+        draw.AddRectFilled(a, b, UiPaint.Ink(active ? UiPart.ToggleOn : UiPart.ToggleOff,
+            DredgenTheme.Ink(active ? Skin.Pressed : Skin.Raised)), r);
         draw.AddRect(a, b, active ? Accent : Line, r);
-        draw.AddCircleFilled(new(active ? b.X - r : a.X + r, first), .69f * r, active ? White : Soft, 18);
+        draw.AddCircleFilled(new(active ? b.X - r : a.X + r, first), .69f * r,
+            UiPaint.Ink(UiPart.Knob, DredgenTheme.Ink(active ? Skin.Text : Skin.Secondary)), 18);
         ToolboxHelp.Inline(ToolboxHelp.PvpRotation);
 
         if (wide) left = Math.Max(switchEnd + ToolboxHelp.InlineWidth + em * .68f, right - 17f * em);
@@ -140,7 +143,7 @@ internal sealed partial class DredgenWindow
         var reset = search.Length > 0;
         var back = !reset && returnQuery != null;
         var icon = right - left > 6 * em;
-        draw.AddRectFilled(a, b, Surface(Skin.Raised, 162), .24f * em);
+        draw.AddRectFilled(a, b, Surface(UiPart.Input, Skin.Raised, 190), .24f * em);
         if (icon) Icon(Glyph.Search, new(left + .84f * em, mid), .9f * em, Muted);
         var input = left + (icon ? 1.24f * em : 0);
         ImGui.SetCursorScreenPos(new(input, a.Y));
@@ -198,7 +201,7 @@ internal sealed partial class DredgenWindow
         if (Hit("##footerAlpha", new(right, mid - .72f * em), new(opacityWidth, 1.44f * em)))
             ImGui.OpenPopup("##appearance");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(through ? "按住 " + preferences.Current.InteractKey.Label +
-            " 可操作窗口，也可以输入 /dredgen mouse 关闭穿透。" : "调整主题、透明度与鼠标穿透");
+            " 可操作窗口，也可以输入 /dredgen mouse 关闭穿透。" : "调整主题、界面配色、透明度与鼠标穿透");
         Text(new(right, mid), opacity, ImGui.IsItemHovered() ? White : through ? Accent : Soft);
         right -= em * 1.45f + ToolboxHelp.InlineWidth;
         if (Tool(Glyph.Copy, new(right, mid), em * .83f,

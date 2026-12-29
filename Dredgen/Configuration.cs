@@ -17,7 +17,8 @@ public sealed partial class Configuration : IPluginConfiguration
     [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace, TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None)]
     public ShortcutBinding NorthUpKey { get; set => field = value is { Valid: true } ? value : ShortcutBinding.Control; } = ShortcutBinding.Control;
     public int InterfaceTheme { get; set => field = DredgenTheme.Normalize(value); } = DredgenTheme.Den;
-    internal const int DefaultTransparency = 30;
+    public Dictionary<string, uint> UiColors { get; set => field = value ?? []; } = [];
+    internal const int DefaultTransparency = 5;
     public int UiTransparency
     {
         get;
@@ -234,6 +235,7 @@ public sealed partial class Configuration : IPluginConfiguration
     internal Configuration Copy()
     {
         var copy = (Configuration)MemberwiseClone();
+        copy.UiColors = new(UiColors);
         copy.FavoriteTools = new(FavoriteTools ?? [], StringComparer.Ordinal);
         copy.PvpRadarRanges = new(PvpRadarRanges ?? []);
         return copy;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 
 namespace LocalToolkit;
 
@@ -26,9 +27,13 @@ internal sealed partial class DredgenWindow
             var hovered = PointerOverItem();
             var hover = hovered || ImGui.IsItemFocused();
             if (hovered) ImGui.SetTooltip(style.Name + "  ·  " + style.Legend);
-            var edge = DredgenTheme.Ink(style.Accent);
-            draw.AddRectFilled(start, end, DredgenTheme.Ink(style.Base), .2f * em);
-            Pattern(i, start + new Vector2(2), end - new Vector2(2, 1.76f * em));
+            // Preview each saved theme without adding other themes' samples
+            // to the active editor. Keep the labels readable even if hidden in the live UI.
+            var saved = preferences.Current.UiColors;
+            uint Preview(UiPart part, uint fallback) => saved.GetValueOrDefault(UiPaint.Key(i, part), DredgenTheme.Ink(fallback));
+            var edge = Preview(UiPart.Accent, style.Accent);
+            draw.AddRectFilled(start, end, Preview(UiPart.Window, style.Base), .2f * em);
+            Pattern(i, start + new Vector2(2), end - new Vector2(2, 1.76f * em), saved);
             draw.AddRectFilled(new(start.X + 2, end.Y - 1.76f * em), end - new Vector2(2),
                 DredgenTheme.Ink(active ? style.Pressed : hover ? style.Hover : style.Panel));
             Text(new(start.X + size.X * .5f, end.Y - .92f * em), style.Name, DredgenTheme.Ink(style.Text), center: true);
@@ -41,7 +46,7 @@ internal sealed partial class DredgenWindow
 
     // All three marks are drawn in screen space. The picker and the page heading
     // use the same artwork, clipped to the measured space left by text.
-    private static void Pattern(int theme, Vector2 a, Vector2 b)
+    private static void Pattern(int theme, Vector2 a, Vector2 b, Dictionary<string, uint>? preview = null)
     {
         var draw = ImGui.GetWindowDrawList();
         var s = DredgenTheme.At(theme);
@@ -49,9 +54,13 @@ internal sealed partial class DredgenWindow
         var h = b.Y - a.Y;
         if (w < 1 || h < 1) return;
         var mid = new Vector2(b.X - Math.Min(w * .4f, h * 1.45f), a.Y + .5f * h);
-        var ink = Surface(s.Accent, 158);
-        var dim = Surface(s.Accent, 62);
-        var spark = Surface(s.Highlight, 200);
+        uint Decoration(uint rgb, uint alpha) => preview == null
+            ? Surface(UiPart.Decoration, rgb, alpha)
+            : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Decoration), DredgenTheme.Ink(rgb, alpha));
+        var ink = Decoration(s.Accent, 158);
+        var dim = Decoration(s.Accent, 62);
+        var spark = Decoration(s.Highlight, 200);
+        if (((ink | dim | spark) >> 24) == 0) return;
         draw.PushClipRect(a, b, true);
         try
         {
@@ -63,7 +72,9 @@ internal sealed partial class DredgenWindow
                     draw.AddLine(new(x, b.Y), new(x + h * .48f, a.Y), dim, .115f * h);
                     draw.AddLine(new(x + h * .14f, b.Y), new(x + h * .62f, a.Y), dim);
                 }
-                draw.AddCircleFilled(mid, .46f * h, Surface(s.Base, 228), 32);
+                var inset = preview == null ? Surface(UiPart.Header, s.Base, 228)
+                    : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Window), DredgenTheme.Ink(s.Base, 228));
+                draw.AddCircleFilled(mid, .46f * h, inset, 32);
                 draw.AddCircle(mid, .46f * h, ink, 32, 1.4f);
                 for (var i = 0; i < 3; ++i)
                 {
@@ -100,7 +111,8 @@ internal sealed partial class DredgenWindow
                         ImDrawFlags.None, 1f);
                 }
             }
-            var fade = Surface(s.Base, 180);
+            var fade = preview == null ? Surface(UiPart.Header, s.Base, 180)
+                : preview.GetValueOrDefault(UiPaint.Key(theme, UiPart.Window), DredgenTheme.Ink(s.Base, 180));
             draw.AddRectFilledMultiColor(a, new(a.X + w * .38f, b.Y), fade, 0, 0, fade);
         }
         finally { draw.PopClipRect(); }

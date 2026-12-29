@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 using Dalamud.Interface.Textures;
 using Page = LocalToolkit.MaintenancePanel.PvpPage;
 
@@ -168,7 +169,7 @@ internal sealed partial class DredgenWindow
         var bottom = pos.Y + size.Y;
         var brandY = pos.Y + brand * .5f;
         draw.AddRectFilledMultiColor(pos, pos + new Vector2(size.X, brand),
-            Surface(Skin.Pressed, 120), Surface(Skin.Hover, 48), 0, 0);
+            Surface(UiPart.Decoration, Skin.Pressed, 86), Surface(UiPart.Decoration, Skin.Hover, 48), 0, 0);
         draw.AddLine(pos + new Vector2(size.X - 1, 0), pos + size - Vector2.UnitX, Line);
         draw.AddLine(new(left, pos.Y + brand), new(right, pos.Y + brand), Line);
         var iconSize = Math.Min(brand * .72f, size.X * .25f);
@@ -194,11 +195,11 @@ internal sealed partial class DredgenWindow
         }
         if (!hasIcon) Icon(Glyph.Swords, badge + new Vector2(iconSize * .5f), iconSize * .68f, Accent);
         const string title = "DREDGEN";
-        Text(new(wordmark, brandY - (compact ? 0 : .61f * em)), title, White);
+        Text(new(wordmark, brandY - (compact ? 0 : .61f * em)), title, Heading);
         if (!compact)
         {
             var legend = ImGui.CalcTextSize(Skin.Legend).X <= right - wordmark ? Skin.Legend : Skin.Name;
-            Text(new(wordmark, brandY + .65f * em), legend, DredgenTheme.Ink(Skin.Highlight));
+            Text(new(wordmark, brandY + .65f * em), legend, UiPaint.Ink(UiPart.Muted, DredgenTheme.Ink(Skin.Highlight)));
         }
 
         var y = pos.Y + brand + .13f * em;
@@ -212,7 +213,7 @@ internal sealed partial class DredgenWindow
                     var label = left + .65f * em;
                     Text(new(label, baseY), group, Muted);
                     var rule = label + ImGui.CalcTextSize(group).X + .68f * em;
-                    draw.AddLine(new(rule, baseY), new(right - .56f * em, baseY), Surface(Skin.Border, 118));
+                    draw.AddLine(new(rule, baseY), new(right - .56f * em, baseY), Surface(UiPart.Border, Skin.Border, 118));
                 }
                 else if (page != Page.Jobs)
                     draw.AddLine(new(left + .55f * em, baseY), new(right - .55f * em, baseY), Line);
@@ -226,10 +227,10 @@ internal sealed partial class DredgenWindow
             var mid = (start.Y + end.Y) * .5f;
             if (active)
             {
-                draw.AddRectFilled(start, end, Surface(Skin.Pressed, 216), .24f * em);
+                draw.AddRectFilled(start, end, Surface(UiPart.Selected, Skin.Pressed, 216), .24f * em);
                 draw.AddRectFilled(new(start.X, mid - row * .28f), new(start.X + .19f * em, mid + row * .28f), Accent, .1f * em);
             }
-            else if (hover) draw.AddRectFilled(start, end, Surface(Skin.Hover, 180), .24f * em);
+            else if (hover) draw.AddRectFilled(start, end, Surface(UiPart.Hover, Skin.Hover, 180), .24f * em);
             Icon(icon, new(left + 1.3f * em, mid), 1.12f * em, active ? Accent : hover ? White : Soft);
             var labelX = left + 2.49f * em;
             var numberX = right - .38f * em - ImGui.CalcTextSize(number).X;
@@ -244,7 +245,7 @@ internal sealed partial class DredgenWindow
         draw.AddLine(new(left, bottom - foot - .17f * em), new(right, bottom - foot - .17f * em), Line);
         if (Hit("##quick", quickPos, quickSize)) ToggleQuick();
         var tint = combat.QuickOpen ? Accent : ImGui.IsItemHovered() ? White : Soft;
-        draw.AddRectFilled(quickPos, quickPos + quickSize, Surface(Skin.Raised, 155), .22f * em);
+        draw.AddRectFilled(quickPos, quickPos + quickSize, Surface(UiPart.Button, Skin.Raised, 183), .22f * em);
         draw.AddRect(quickPos, quickPos + quickSize, combat.QuickOpen ? Accent : Line, .22f * em);
         var midY = quickPos.Y + quickSize.Y * .5f;
         var quickCenter = quickPos.X + quickSize.X * .5f;

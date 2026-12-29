@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 
 namespace LocalToolkit;
 
@@ -51,7 +52,8 @@ internal static partial class MaintenancePanel
         draw.AddRectFilled(start + new Vector2(0, .14f * em), start + new Vector2(.18f * em, 1.04f * em),
             ImGui.GetColorU32(accent), .05f * em);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + .66f * em);
-        ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Lerp(ImGui.GetStyle().Colors[(int)ImGuiCol.Text], accent, .22f));
+        ImGui.PushStyleColor(ImGuiCol.Text, UiPaint.Color(UiPart.Title,
+            Vector4.Lerp(ImGui.GetStyle().Colors[(int)ImGuiCol.Text], accent, .22f)));
         try { DrawPvpText(title); }
         finally { ImGui.PopStyleColor(); }
         var end = ImGui.GetItemRectMax().X + .7f * em;
@@ -64,7 +66,8 @@ internal static partial class MaintenancePanel
     private static void CombatNote(string text)
     {
         var colors = ImGui.GetStyle().Colors;
-        ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Lerp(colors[(int)ImGuiCol.Text], colors[(int)ImGuiCol.TextDisabled], .55f));
+        ImGui.PushStyleColor(ImGuiCol.Text, UiPaint.Color(UiPart.Muted,
+            Vector4.Lerp(colors[(int)ImGuiCol.Text], colors[(int)ImGuiCol.TextDisabled], .55f)));
         try { DrawPvpText(text); }
         finally { ImGui.PopStyleColor(); }
     }

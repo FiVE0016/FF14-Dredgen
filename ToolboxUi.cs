@@ -1,3 +1,4 @@
+using LocalToolkit.Styling;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
@@ -6,15 +7,15 @@ namespace LocalToolkit;
 internal static class ToolboxUi
 {
 #if DREDGEN
-    internal static Vector4 Accent => DredgenTheme.Accent;
-    internal static Vector4 Selected => Background(DredgenTheme.Selected);
-    internal static Vector4 Rail => Background(DredgenTheme.Rail);
-    internal static Vector4 Surface => Background(DredgenTheme.Surface);
+    internal static Vector4 Accent => UiPaint.Color(UiPart.Accent, DredgenTheme.Accent);
+    internal static Vector4 Selected => UiPaint.Color(UiPart.Selected, Background(DredgenTheme.Selected));
+    internal static Vector4 Rail => UiPaint.Color(UiPart.Rail, Background(DredgenTheme.Rail));
+    internal static Vector4 Surface => UiPaint.Color(UiPart.Panel, Background(DredgenTheme.Surface));
 #else
-    internal static readonly Vector4 Accent = new(.335f, .752f, .86f, .93f);
-    internal static Vector4 Selected => Background(new(.054f, .255f, .33f, .78f));
-    internal static Vector4 Rail => Background(new(.026f, .062f, .104f, .51f));
-    internal static Vector4 Surface => Background(new(.028f, .073f, .127f, .405f));
+    internal static Vector4 Accent => UiPaint.Color(UiPart.Accent, new(.335f, .752f, .86f, .98f));
+    internal static Vector4 Selected => UiPaint.Color(UiPart.Selected, Background(new(.045f, .225f, .31f, .87f)));
+    internal static Vector4 Rail => UiPaint.Color(UiPart.Rail, Background(new(.012f, .016f, .022f, .91f)));
+    internal static Vector4 Surface => UiPaint.Color(UiPart.Panel, Background(new(.035f, .041f, .052f, .84f)));
 #endif
     [ThreadStatic] private static float surfaceScale;
 
@@ -42,6 +43,9 @@ internal static class ToolboxUi
         {
             previous = surfaceScale;
             surfaceScale = (100 - Math.Clamp(transparency, 5, 85)) / 70f;
+            UiPaint.Sample(UiPart.ToggleOn, ToggleOn);
+            UiPaint.Sample(UiPart.ToggleOff, ToggleOff);
+            UiPaint.Sample(UiPart.Knob, new(.99f, .99f, 1f, .98f));
             for (var i = 0; i < (int)ImGuiCol.Count; ++i)
             {
                 var key = (ImGuiCol)i;
@@ -62,7 +66,7 @@ internal static class ToolboxUi
                         or ImGuiCol.TabHovered => tint with { W = Math.Max(.40f, Scaled(tint.W)) },
                     _ => tint,
                 };
-                ImGui.PushStyleColor(key, color);
+                ImGui.PushStyleColor(key, UiPaint.Tint(key, color));
             }
         }
 
@@ -70,25 +74,25 @@ internal static class ToolboxUi
         // The window, its child and a card within it blend successively. Keep nested backgrounds light on alpha.
         private static Vector4 Tint(ImGuiCol key) => key switch
         {
-            ImGuiCol.WindowBg => new(.015f, .033f, .062f, .70f),
-            ImGuiCol.ChildBg => new(.018f, .041f, .074f, .09f),
-            ImGuiCol.PopupBg => new(.023f, .057f, .091f, .89f),
-            ImGuiCol.TitleBg or ImGuiCol.TitleBgCollapsed or ImGuiCol.MenuBarBg => new(.024f, .055f, .09f, .73f),
-            ImGuiCol.TitleBgActive => new(.035f, .089f, .137f, .81f),
-            ImGuiCol.DockingEmptyBg or ImGuiCol.ScrollbarBg => new(.008f, .022f, .045f, .39f),
-            ImGuiCol.Border or ImGuiCol.Separator or ImGuiCol.TableBorderStrong => new(.17f, .28f, .365f, .62f),
-            ImGuiCol.TableBorderLight => new(.18f, .29f, .365f, .34f),
+            ImGuiCol.WindowBg => new(.012f, .016f, .022f, .70f),
+            ImGuiCol.ChildBg => new(.035f, .041f, .052f, .42f),
+            ImGuiCol.PopupBg => new(.056f, .062f, .075f, .96f),
+            ImGuiCol.TitleBg or ImGuiCol.TitleBgCollapsed or ImGuiCol.MenuBarBg => new(.031f, .035f, .047f, .93f),
+            ImGuiCol.TitleBgActive => new(.055f, .062f, .077f, .94f),
+            ImGuiCol.DockingEmptyBg or ImGuiCol.ScrollbarBg => new(.014f, .018f, .025f, .45f),
+            ImGuiCol.Border or ImGuiCol.Separator or ImGuiCol.TableBorderStrong => new(.31f, .33f, .38f, .68f),
+            ImGuiCol.TableBorderLight => new(.30f, .32f, .37f, .34f),
             ImGuiCol.BorderShadow => new(.004f, .009f, .023f, .16f),
-            ImGuiCol.FrameBg => new(.024f, .064f, .11f, .58f),
-            ImGuiCol.Button or ImGuiCol.Header or ImGuiCol.Tab or ImGuiCol.TabUnfocused => new(.055f, .135f, .195f, .62f),
+            ImGuiCol.FrameBg => new(.10f, .11f, .13f, .89f),
+            ImGuiCol.Button or ImGuiCol.Header or ImGuiCol.Tab or ImGuiCol.TabUnfocused => new(.14f, .15f, .18f, .79f),
             ImGuiCol.ButtonHovered or ImGuiCol.HeaderHovered or ImGuiCol.FrameBgHovered or ImGuiCol.TabHovered
                 => new(.074f, .226f, .318f, .72f),
             ImGuiCol.ButtonActive or ImGuiCol.HeaderActive or ImGuiCol.FrameBgActive
-                or ImGuiCol.TabActive or ImGuiCol.TabUnfocusedActive => Selected,
-            ImGuiCol.TableHeaderBg => new(.055f, .115f, .179f, .69f),
-            ImGuiCol.TableRowBg => new(.014f, .035f, .060f, .15f),
-            ImGuiCol.TableRowBgAlt => new(.092f, .178f, .258f, .23f),
-            ImGuiCol.ResizeGrip or ImGuiCol.ScrollbarGrab => new(.16f, .28f, .39f, .55f),
+                or ImGuiCol.TabActive or ImGuiCol.TabUnfocusedActive => Background(new(.045f, .225f, .31f, .87f)),
+            ImGuiCol.TableHeaderBg => new(.105f, .115f, .14f, .81f),
+            ImGuiCol.TableRowBg => new(.02f, .023f, .031f, .16f),
+            ImGuiCol.TableRowBgAlt => new(.14f, .15f, .18f, .23f),
+            ImGuiCol.ResizeGrip or ImGuiCol.ScrollbarGrab => new(.29f, .31f, .35f, .65f),
             ImGuiCol.ResizeGripHovered or ImGuiCol.ScrollbarGrabHovered or ImGuiCol.SeparatorHovered
                 => new(.18f, .39f, .52f, .77f),
             ImGuiCol.ResizeGripActive or ImGuiCol.ScrollbarGrabActive or ImGuiCol.SeparatorActive
@@ -99,8 +103,8 @@ internal static class ToolboxUi
             ImGuiCol.ModalWindowDimBg or ImGuiCol.NavWindowingDimBg => new(.008f, .016f, .031f, .48f),
             ImGuiCol.NavWindowingHighlight or ImGuiCol.PlotHistogram or ImGuiCol.PlotLines
                 => new(.33f, .60f, .72f, .77f),
-            ImGuiCol.TextDisabled => new(.555f, .648f, .736f, .89f),
-            _ => new(.815f, .879f, .934f, .945f),
+            ImGuiCol.TextDisabled => new(.72f, .745f, .79f, .95f),
+            _ => new(.95f, .965f, .985f, .97f),
         };
 #endif
 
@@ -155,6 +159,14 @@ internal static class ToolboxUi
         finally { if (active) ImGui.PopStyleColor(2); }
     }
 
+#if DREDGEN
+    private static Vector4 ToggleOn => DredgenTheme.Accent;
+    private static Vector4 ToggleOff => new(.235f, .235f, .27f, .82f);
+#else
+    private static Vector4 ToggleOn => new(.045f, .56f, .68f, .97f);
+    private static Vector4 ToggleOff => new(.17f, .19f, .22f, .8f);
+#endif
+
     internal static bool Toggle(string label, ref bool value, string? id = null)
     {
         // Retain a native keyboard/gamepad button, with a wrapped clickable
@@ -184,14 +196,11 @@ internal static class ToolboxUi
             if (changed) value = !value;
             var draw = ImGui.GetWindowDrawList();
             float r = font * .55f, mid = start.Y + size.Y * .5f;
-#if DREDGEN
-            var color = value ? DredgenTheme.Accent : new Vector4(.235f, .235f, .27f, .82f);
+            var color = value ? ToggleOn : ToggleOff;
             var knob = value ? new Vector4(.99f, .99f, 1f, .98f) : new Vector4(.69f, .69f, .73f, .93f);
-#else
-            var color = value ? new Vector4(.045f,.56f,.68f,.97f) : new Vector4(.17f,.25f,.32f,.72f);
-            var knob = value ? new Vector4(.90f,.98f,1f,.98f) : new Vector4(.53f,.64f,.71f,.82f);
-#endif
-            if (hover) color = Vector4.Lerp(color, Accent, .23f);
+            color = UiPaint.Color(value ? UiPart.ToggleOn : UiPart.ToggleOff, color);
+            knob = UiPaint.Color(UiPart.Knob, knob);
+            if (hover) color = UiPaint.Color(UiPart.Hover, Vector4.Lerp(color, Accent, .23f) with { W = color.W });
             draw.AddRectFilled(new(start.X, mid-r), new(start.X+size.X, mid+r), ImGui.GetColorU32(color), r);
             draw.AddCircleFilled(new(start.X+(value ? size.X-r : r), mid), r * .70f, ImGui.GetColorU32(knob));
             return changed;

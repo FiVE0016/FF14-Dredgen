@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 using Dalamud.Plugin.Services;
 using System.Numerics;
 
@@ -66,8 +67,10 @@ internal static partial class MaintenancePanel
             var selected = tacticalTab == i;
             var colors = ImGui.GetStyle().Colors;
             var ink = colors[(int)ImGuiCol.Text];
-            ImGui.PushStyleColor(ImGuiCol.Button, selected ? ToolboxUi.Accent with { W = .19f } : ink with { W = .035f });
-            ImGui.PushStyleColor(ImGuiCol.Text, selected ? ink : Vector4.Lerp(ink, colors[(int)ImGuiCol.TextDisabled], .35f));
+            ImGui.PushStyleColor(ImGuiCol.Button, UiPaint.Color(selected ? UiPart.Selected : UiPart.Button,
+                selected ? ToolboxUi.Accent with { W = .19f } : ink with { W = .035f }));
+            ImGui.PushStyleColor(ImGuiCol.Text, selected ? ink : UiPaint.Color(UiPart.Muted,
+                Vector4.Lerp(ink, colors[(int)ImGuiCol.TextDisabled], .35f)));
             try
             {
                 if (ImGui.Button(TacticalTabs[i], new Vector2(tabWidth, 2 * unit)))

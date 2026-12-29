@@ -13,11 +13,11 @@ internal static class DredgenTheme
     internal const int Den = 0, Crucible = 1, Gambit = 2;
     private static readonly Style[] Styles =
     [
-        new("狼狱", "THE WOLVES' DEN", 0x090A0E, 0x14151B, 0x272831, 0x54545F, 0xF7F8FC, 0xD8D9E1,
+        new("狼狱", "THE WOLVES' DEN", 0x030405, 0x090A0D, 0x191B20, 0x54545F, 0xF7F8FC, 0xD8D9E1,
             0xB9BAC8, 0xFF364A, 0xF0B8BB, 0x660B13, 0x541821),
-        new("熔炉竞技场", "CRUCIBLE", 0x110809, 0x211011, 0x381919, 0x874437, 0xFFF2E3, 0xF7D6C6,
+        new("熔炉竞技场", "CRUCIBLE", 0x060404, 0x0E0B0A, 0x211B19, 0x874437, 0xFFF2E3, 0xF7D6C6,
             0xDBB4A4, 0xFF5945, 0xFFBF6A, 0x801D16, 0x5A1D15),
-        new("智谋", "GAMBIT", 0x050F0D, 0x0C211C, 0x14372E, 0x38655B, 0xEDFFF8, 0xC7EDE1,
+        new("智谋", "GAMBIT", 0x030504, 0x090D0B, 0x18211E, 0x38655B, 0xEDFFF8, 0xC7EDE1,
             0xA3CFC1, 0x57E7A0, 0xD1ECA0, 0x12513D, 0x103C32),
     ];
 
@@ -53,8 +53,8 @@ internal static class DredgenTheme
 
     internal static Vector4 Accent => Color(Active.Accent, .98f);
     internal static Vector4 Selected => Color(Active.Pressed, .73f);
-    internal static Vector4 Rail => Color(Active.Base, .52f);
-    internal static Vector4 Surface => Color(Active.Panel, .36f);
+    internal static Vector4 Rail => Color(Active.Base, .86f);
+    internal static Vector4 Surface => Color(Active.Panel, .77f);
 
     // ToolboxUi.Palette applies the player's transparency setting.
     internal static Vector4 Tint(ImGuiCol key)
@@ -62,22 +62,22 @@ internal static class DredgenTheme
         var s = Active;
         return key switch
         {
-            ImGuiCol.WindowBg => Color(s.Base, .70f),
-            ImGuiCol.ChildBg => Color(s.Panel, .14f),
-            ImGuiCol.PopupBg => Color(s.Panel, .93f),
-            ImGuiCol.TitleBg or ImGuiCol.TitleBgCollapsed or ImGuiCol.MenuBarBg => Color(s.Panel, .82f),
-            ImGuiCol.TitleBgActive => Color(s.Hover, .90f),
+            ImGuiCol.WindowBg => Color(s.Base, .94f),
+            ImGuiCol.ChildBg => Color(s.Panel, .43f),
+            ImGuiCol.PopupBg => Color(s.Panel, .96f),
+            ImGuiCol.TitleBg or ImGuiCol.TitleBgCollapsed or ImGuiCol.MenuBarBg => Color(s.Panel, .92f),
+            ImGuiCol.TitleBgActive => Color(s.Raised, .94f),
             ImGuiCol.DockingEmptyBg or ImGuiCol.ScrollbarBg => Color(s.Base, .39f),
             ImGuiCol.Border or ImGuiCol.Separator or ImGuiCol.TableBorderStrong => Color(s.Border, .63f),
             ImGuiCol.TableBorderLight => Color(s.Border, .43f),
             ImGuiCol.BorderShadow => Color(s.Base, .15f),
-            ImGuiCol.FrameBg => Color(s.Panel, .71f),
-            ImGuiCol.Button or ImGuiCol.Header or ImGuiCol.Tab or ImGuiCol.TabUnfocused => Color(s.Raised, .65f),
+            ImGuiCol.FrameBg => Color(s.Raised, .78f),
+            ImGuiCol.Button or ImGuiCol.Header or ImGuiCol.Tab or ImGuiCol.TabUnfocused => Color(s.Raised, .89f),
             ImGuiCol.ButtonHovered or ImGuiCol.HeaderHovered or ImGuiCol.FrameBgHovered or ImGuiCol.TabHovered
                 => Color(s.Hover, .77f),
             ImGuiCol.ButtonActive or ImGuiCol.HeaderActive or ImGuiCol.FrameBgActive
                 or ImGuiCol.TabActive or ImGuiCol.TabUnfocusedActive => ToolboxUi.Background(Selected),
-            ImGuiCol.TableHeaderBg => Color(s.Raised, .72f),
+            ImGuiCol.TableHeaderBg => Color(s.Raised, .82f),
             ImGuiCol.TableRowBg => Color(s.Panel, .20f),
             ImGuiCol.TableRowBgAlt => Color(s.Raised, .31f),
             ImGuiCol.ResizeGrip or ImGuiCol.ScrollbarGrab => Color(s.Border, .78f),

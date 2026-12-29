@@ -1,17 +1,20 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 
 namespace LocalToolkit;
 
 internal sealed partial class DredgenWindow
 {
     private static DredgenTheme.Style Skin => DredgenTheme.Active;
-    private static uint White => DredgenTheme.Ink(Skin.Text);
-    private static uint Soft => DredgenTheme.Ink(Skin.Secondary);
-    private static uint Muted => DredgenTheme.Ink(Skin.Muted);
-    private static uint Accent => DredgenTheme.Ink(Skin.Accent);
-    private static uint Line => Surface(Skin.Border, 178);
-    private static uint Surface(uint rgb, uint alpha) => ToolboxUi.Backdrop(DredgenTheme.Ink(rgb, alpha));
+    private static uint Heading => UiPaint.Ink(UiPart.Title, DredgenTheme.Ink(Skin.Text));
+    private static uint White => UiPaint.Ink(UiPart.Text, DredgenTheme.Ink(Skin.Text));
+    private static uint Soft => UiPaint.Ink(UiPart.Text, DredgenTheme.Ink(Skin.Secondary));
+    private static uint Muted => UiPaint.Ink(UiPart.Muted, DredgenTheme.Ink(Skin.Muted));
+    private static uint Accent => UiPaint.Ink(UiPart.Accent, DredgenTheme.Ink(Skin.Accent));
+    private static uint Line => Surface(UiPart.Border, Skin.Border, 178);
+    private static uint Surface(UiPart part, uint rgb, uint alpha) =>
+        UiPaint.Ink(part, ToolboxUi.Backdrop(DredgenTheme.Ink(rgb, alpha)));
 
     private static void Text(Vector2 p, string label, uint color, bool center = false)
     {
@@ -37,12 +40,12 @@ internal sealed partial class DredgenWindow
         draw.PushClipRect(start, end, true);
         try
         {
-            draw.AddRectFilledMultiColor(start, end, 0, Surface(Skin.Pressed, 80), 0, 0);
+            draw.AddRectFilled(start, end, Surface(UiPart.Header, Skin.Panel, 150));
             if (end.X - patternX >= 3 * em)
                 Pattern(DredgenTheme.Current, new(patternX, start.Y), end);
             draw.AddRectFilled(new(start.X + pad, text.Y - .5f * em),
                 new(start.X + pad + .17f * em, text.Y + .5f * em), Accent);
-            Text(text, name, White);
+            Text(text, name, Heading);
             if (showSub)
             {
                 draw.AddCircleFilled(new(left - .62f * em, text.Y), .085f * em, Accent, 8);
@@ -96,7 +99,7 @@ internal sealed partial class DredgenWindow
         if (hovered) ImGui.SetTooltip(hint);
         if (hover || active)
             ImGui.GetWindowDrawList().AddRectFilled(center - new Vector2(.83f * em), center + new Vector2(.83f * em),
-                Surface(active ? Skin.Pressed : Skin.Raised, 176), .21f * em);
+                Surface(active ? UiPart.Selected : UiPart.Hover, active ? Skin.Pressed : Skin.Raised, 176), .21f * em);
         Icon(glyph, center, em * 1.08f, active ? Accent : hover ? White : Soft);
         return hit;
     }

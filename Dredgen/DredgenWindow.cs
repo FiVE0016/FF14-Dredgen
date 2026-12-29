@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using LocalToolkit.Styling;
 using Dalamud.Plugin.Services;
 
 namespace LocalToolkit;
@@ -27,6 +28,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
     private HelpTopic[] results = [];
     private long nextTacticalDraw, nextIconLoad;
     private long nextNativeDraw;
+    private UiColorEditor? colorEditor;
     private int? transparencyPreview;
     private int previewFrame;
 
@@ -143,6 +145,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             && Environment.TickCount64 >= nextTacticalDraw;
         if (!open && !combat.QuickOpen && !hud) return;
         if (transparencyPreview != null && ImGui.GetFrameCount() - previewFrame > 1) transparencyPreview = null;
+        using var appearance = new UiPaint.Scope(cfg.UiColors, cfg.InterfaceTheme, colorEditor);
         using var colors = new DredgenTheme.Scope(cfg.InterfaceTheme);
         using var theme = new ToolboxUi.Theme(Transparency);
         if (hud)
@@ -176,6 +179,9 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
         try
         {
             DrawThemePicker();
+            var cfg = preferences.Current;
+            (colorEditor ??= new()).Draw(cfg.UiColors, cfg.InterfaceTheme, colors => Save(c => c.UiColors = colors));
+            ImGui.Spacing();
             ToolboxUi.Section("界面透明度");
             var percent = Transparency;
             var commit = PvpNumber.Int("##transparency", ref percent, 5, 85, "%d%%", 12 * ImGui.GetFontSize(), out var active);
@@ -199,7 +205,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             ImGui.PushID("resetAlpha");
             try { ToolboxHelp.Inline(ToolboxHelp.Appearance); }
             finally { ImGui.PopID(); }
-            ImGui.TextDisabled("数值越大背景越透明，松开或回车保存。");
+            ImGui.TextDisabled("数值越大背景越透明，松开或回车保存。\n单独设过配色的区域使用自己的透明度。");
             ImGui.Separator();
             var through = preferences.Current.MouseClickThrough;
             if (ToolboxUi.Toggle("允许鼠标穿透到游戏", ref through))
