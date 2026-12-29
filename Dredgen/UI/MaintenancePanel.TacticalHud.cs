@@ -101,7 +101,7 @@ internal static partial class MaintenancePanel
         void Label(float fraction, string text, uint color)
         {
             var x = columnX + columnWidth * fraction - ImGui.CalcTextSize(text).X * .5f;
-            draw.AddText(new Vector2(x, y), color, text);
+            DredgenTheme.Label(draw, new Vector2(x, y), color, text);
         }
 
         static Vector2 RightAngle(Vector2 v) => new(-v.Y, v.X);
@@ -158,7 +158,7 @@ internal static partial class MaintenancePanel
                 var nearNorth = Vector2.Dot(northDirection, retreatDirection) > .78f;
                 var northInset = nearNorth ? 1.32f * markerSize + .5f * em : .5f * em;
                 var north = center + northDirection * MathF.Max(.72f * em, radius - northInset);
-                draw.AddText(north - ImGui.CalcTextSize("北") * .5f, colors.North, "北");
+                DredgenTheme.Label(draw, north - ImGui.CalcTextSize("北") * .5f, colors.North, "北");
                 if (!preview && layout.Style == RadarStyle.Classic) Label(.85f, $"{outer:0.#}m", muted);
 
                 // When the rings coincide, leave the outer stroke visible around the inner one.
@@ -253,7 +253,7 @@ internal static partial class MaintenancePanel
                 var wing = RightAngle(retreatDirection) * (.36f * em);
                 draw.AddTriangleFilled(icon + retreatDirection * (.47f * em), back + wing, back - wing, ink);
             }
-            draw.AddText(new Vector2(middle.X - textWidth / 2 + shift, y), ink, hint);
+            DredgenTheme.Label(draw, new Vector2(middle.X - textWidth / 2 + shift, y), ink, hint);
             y += line;
         }
         if (strip)

@@ -266,7 +266,7 @@ internal sealed partial class PvpWorldMap
         var up = new Vector2(0, unit * .26f);
         draw.AddRectFilled(left - new Vector2(.33f, 1.6f) * unit,
             new Vector2(Math.Max(right.X, left.X + unit * 3), left.Y) + new Vector2(unit * .33f), PvpRadarColors.Opacity(colors.HudBack, 207));
-        draw.AddText(left - new Vector2(0, unit * 1.5f), colors.ScaleInk, $"{meters} m");
+        DredgenTheme.Label(draw, left - new Vector2(0, unit * 1.5f), colors.ScaleInk, $"{meters} m");
         draw.AddLine(left - up, left, colors.ScaleInk, 1.5f);
         draw.AddLine(left, right, colors.ScaleInk, 1.5f);
         draw.AddLine(right - up, right, colors.ScaleInk, 1.5f);

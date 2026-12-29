@@ -171,7 +171,7 @@ internal sealed partial class PvpWorldMap
         {
             var w = ImGui.CalcTextSize(text).X;
             draw.AddRectFilled(top - new Vector2(.25f * unit), top + new Vector2(w + .3f * unit, 1.13f * unit), PvpRadarColors.Opacity(cfg.PvpRadarColors.HudBack, 227));
-            draw.AddText(top, color, text);
+            DredgenTheme.Label(draw, top, color, text);
             top.Y += 1.43f * unit;
         }
         if (monitored && cfg.PvpPredictGuard && view.Danger)

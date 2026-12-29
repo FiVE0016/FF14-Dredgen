@@ -26,9 +26,9 @@ internal sealed partial class PvpWorldMap
 
     private static void DrawMapLabel(ImDrawListPtr draw, Vector2 at, string label, uint color)
     {
-        var p = at - ImGui.CalcTextSize(label) * .5f;
-        draw.AddText(p + Vector2.One, 0xFC000000u, label);
-        draw.AddText(p, color, label);
+        var extent = ImGui.CalcTextSize(label) * .5f;
+        draw.AddRectFilled(at - extent - Vector2.UnitX, at + extent + Vector2.UnitX, 0xBE090807, 2f);
+        DredgenTheme.Label(draw, at - extent, color, label);
     }
 
     // These identifiers are display hints only. Unknown positions stay visible,

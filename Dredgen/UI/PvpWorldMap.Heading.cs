@@ -37,7 +37,7 @@ internal sealed partial class PvpWorldMap
     {
         if (!axes.HasValue)
         {
-            draw.AddText(pivot - ImGui.CalcTextSize("N") * .5f, ink, "N");
+            DredgenTheme.Label(draw, pivot - ImGui.CalcTextSize("N") * .5f, ink, "N");
             return;
         }
         var dir = axes.Value.Screen(-Vector2.UnitY);
@@ -46,7 +46,7 @@ internal sealed partial class PvpWorldMap
         var back = pivot + dir * (.58f * unit);
         draw.AddCircleFilled(pivot, unit * 1.21f, 0xCD050508, 24);
         draw.AddTriangleFilled(tip, back + side, back - side, ink);
-        draw.AddText(pivot - ImGui.CalcTextSize("N") * .5f, ink, "N");
+        DredgenTheme.Label(draw, pivot - ImGui.CalcTextSize("N") * .5f, ink, "N");
     }
 
     internal static float ViewRadius(PvpMapFrame frame, float fallback) =>

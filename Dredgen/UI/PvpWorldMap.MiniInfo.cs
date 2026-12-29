@@ -16,7 +16,7 @@ internal sealed partial class PvpWorldMap
     private static MiniInfoLayout? PlaceMiniInfo(PvpNativeMini mini, PvpMapSettings map,
         int slots, float unit, Vector2 screen, Vector2 size)
     {
-        var cell = new Vector2(12.1f, 1.18f) * unit;
+        var cell = new Vector2(12.8f, 1.18f) * unit;
         if (slots < 1 || unit <= 0 || size.X < cell.X || size.Y < cell.Y) return null;
         var pitch = cell + new Vector2(.18f, .07f) * unit;
         var center = mini.Center - screen;

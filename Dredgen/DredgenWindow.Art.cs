@@ -5,16 +5,20 @@ namespace LocalToolkit;
 
 internal sealed partial class DredgenWindow
 {
-    // ImDrawList uses ABGR. Only backgrounds and decorative lines track the window transparency.
-    private const uint White = 0xFAFCF8F8, Soft = 0xEEDAD4D3, Muted = 0xD6B2ABAC,
-        Red = 0xFA4C38FF, Line = 0xA44C4445;
-    private static uint Surface(uint color) => ToolboxUi.Backdrop(color);
+    private static DredgenTheme.Style Skin => DredgenTheme.Active;
+    private static uint White => DredgenTheme.Ink(Skin.Text);
+    private static uint Soft => DredgenTheme.Ink(Skin.Secondary);
+    private static uint Muted => DredgenTheme.Ink(Skin.Muted);
+    private static uint Accent => DredgenTheme.Ink(Skin.Accent);
+    private static uint Line => Surface(Skin.Border, 178);
+    private static uint Surface(uint rgb, uint alpha) => ToolboxUi.Backdrop(DredgenTheme.Ink(rgb, alpha));
 
-    private static void Text(Vector2 p, string label, uint color, float size, bool center = false)
+    private static void Text(Vector2 p, string label, uint color, bool center = false)
     {
-        if (center) p.X -= ImGui.CalcTextSize(label).X * .5f * size / ImGui.GetFontSize();
-        p.Y -= size * .5f;
-        ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), size, p, color, label, 0);
+        var extent = ImGui.CalcTextSize(label);
+        if (center) p.X -= extent.X * .5f;
+        p.Y -= extent.Y * .5f;
+        DredgenTheme.Label(ImGui.GetWindowDrawList(), p, color, label);
     }
 
     private void DrawHeading(Vector2 start, float width, float height, float pad, float em)
@@ -24,35 +28,25 @@ internal sealed partial class DredgenWindow
             ? MaintenancePanel.PvpPage.Manual : MaintenancePanel.ActivePage)];
         if (!string.IsNullOrWhiteSpace(search)) (name, subtitle) = ("搜索结果", "按功能、技能或命令查找");
         else if (view == View.Favorites) (name, subtitle) = ("我的收藏", "常用功能与设置");
-        var size = Math.Min(height * .49f, 1.42f * em);
-        var text = start + new Vector2(pad, .5f * height);
-        var titleWidth = ImGui.CalcTextSize(name).X * size / em;
-        var left = text.X + titleWidth + 1.28f * em;
         var end = start + new Vector2(width, height);
+        var text = start + new Vector2(pad + .65f * em, .5f * height);
+        var left = text.X + ImGui.CalcTextSize(name).X + 1.28f * em;
+        var subWidth = ImGui.CalcTextSize(subtitle).X;
+        var showSub = left + subWidth <= end.X - pad;
+        var patternX = Math.Max(left + (showSub ? subWidth : 0) + em, start.X + width * .55f);
         draw.PushClipRect(start, end, true);
         try
         {
-            draw.AddRectFilledMultiColor(start, end, 0, Surface(0x28110A35), 0, 0);
-            // A fixed set of screen-space contours. The base pattern is computed once.
-            Span<Vector2> points = stackalloc Vector2[ContourSamples];
-            var x0 = Math.Max(left + .9f * ImGui.CalcTextSize(subtitle).X, start.X + width * .6f);
-            var span = end.X - x0;
-            for (var row = 0; span >= 6 * em && row < Contours.Length; ++row)
+            draw.AddRectFilledMultiColor(start, end, 0, Surface(Skin.Pressed, 80), 0, 0);
+            if (end.X - patternX >= 3 * em)
+                Pattern(DredgenTheme.Current, new(patternX, start.Y), end);
+            draw.AddRectFilled(new(start.X + pad, text.Y - .5f * em),
+                new(start.X + pad + .17f * em, text.Y + .5f * em), Accent);
+            Text(text, name, White);
+            if (showSub)
             {
-                var profile = Contours[row];
-                for (var i = 0; i < ContourSamples; ++i)
-                    points[i] = new(x0 + span * i / (ContourSamples - 1), start.Y + profile[i] * height);
-                draw.AddPolyline(ref points[0], ContourSamples, Surface(row % 5 == 0 ? 0x423323CCu : 0x263421C2u),
-                    ImDrawFlags.None, 1f);
-            }
-            if (span >= 6 * em)
-                draw.AddRectFilledMultiColor(new(x0, start.Y), new(x0 + span * .45f, end.Y),
-                    Surface(0xB00C0A0A), 0, 0, Surface(0xB00C0A0A));
-            Text(text, name, White, size);
-            if (left + .87f * ImGui.CalcTextSize(subtitle).X <= end.X - pad)
-            {
-                draw.AddCircleFilled(new(left - .62f * em, text.Y), .085f * em, Red, 8);
-                Text(new(left, text.Y + .05f * em), subtitle, Muted, em * .87f);
+                draw.AddCircleFilled(new(left - .62f * em, text.Y), .085f * em, Accent, 8);
+                Text(new(left, text.Y), subtitle, Muted);
             }
         }
         finally { draw.PopClipRect(); }
@@ -96,8 +90,8 @@ internal sealed partial class DredgenWindow
         if (hover) ImGui.SetTooltip(hint);
         if (hover || active)
             ImGui.GetWindowDrawList().AddRectFilled(center - new Vector2(.83f * em), center + new Vector2(.83f * em),
-                Surface(active ? 0x93201546u : 0xA2353038u), .21f * em);
-        Icon(glyph, center, em * 1.08f, active ? Red : hover ? White : Soft);
+                Surface(active ? Skin.Pressed : Skin.Raised, 176), .21f * em);
+        Icon(glyph, center, em * 1.08f, active ? Accent : hover ? White : Soft);
         return hit;
     }
 

@@ -12,7 +12,7 @@ internal sealed partial class DredgenWindow
     {
         var draw = ImGui.GetWindowDrawList();
         var edge = pos + new Vector2(width, height);
-        draw.AddRectFilled(pos, edge, Surface(0x3D0C0B0A));
+        draw.AddRectFilled(pos, edge, Surface(Skin.Base, 64));
         draw.AddLine(new(pos.X, edge.Y - 1), edge - Vector2.UnitY, Line);
         var first = pos.Y + height * (wide ? .5f : .25f);
         var mid = wide ? first : pos.Y + height * .75f;
@@ -31,7 +31,7 @@ internal sealed partial class DredgenWindow
             if (Tool(Glyph.Window, close - new Vector2(2 * slot, 0), em, "切换战斗小窗", combat.QuickOpen))
                 ToggleQuick();
         }
-        if (Tool(Glyph.Gear, new(right - slot * (wide ? .5f : 1.5f), first), em, "界面透明度与鼠标穿透"))
+        if (Tool(Glyph.Gear, new(right - slot * (wide ? .5f : 1.5f), first), em, "界面主题、透明度与鼠标穿透"))
             ImGui.OpenPopup("##appearance");
         if (wide) right -= slot;
         if (Tool(Glyph.Book, new(right - slot * .5f, mid), em, "使用说明", view == View.Manual))
@@ -43,17 +43,17 @@ internal sealed partial class DredgenWindow
         var job = combat.CurrentJob;
         var name = MaintenancePanel.PvpJobName(job);
         const string label = "自动循环";
-        var labelWidth = ImGui.CalcTextSize(label).X * .92f;
+        var labelWidth = ImGui.CalcTextSize(label).X;
         // Reserve room for the switch, help button and the right toolbar first.
         // The role emblem is decorative and can disappear on a narrow window.
         var limit = wide ? right - em * 6.6f : edge.X - pad - slot * 3;
         var jobWidth = limit - left - labelWidth - ToolboxHelp.InlineWidth - 4.61f * em;
         var box = (wide ? 1.87f : 1.63f) * em;
         var nameWidth = ImGui.CalcTextSize(name).X;
-        if (jobWidth >= nameWidth * .96f + box + .55f * em)
+        if (jobWidth >= nameWidth + box + .55f * em)
         {
             var start = new Vector2(left, first - box * .5f);
-            draw.AddRectFilled(start, start + new Vector2(box), Surface(0x9C1D1242), .3f * em);
+            draw.AddRectFilled(start, start + new Vector2(box), Surface(Skin.Hover, 168), .3f * em);
             Icon(job switch
             {
                 19 or 21 or 32 or 37 => Glyph.Shield,
@@ -61,15 +61,17 @@ internal sealed partial class DredgenWindow
                 23 or 31 or 38 => Glyph.Target,
                 25 or 27 or 35 or 42 => Glyph.Flame,
                 _ => Glyph.Swords,
-            }, new(left + box * .5f, first), em * 1.06f, Red);
+            }, new(left + box * .5f, first), em * 1.06f, Accent);
             left += box + .55f * em;
             jobWidth -= box + .55f * em;
         }
-        var nameScale = Math.Clamp(jobWidth / Math.Max(1, nameWidth), .7f, .96f);
-        Text(new(left, first), name, White, nameScale * em);
-        left += nameWidth * nameScale + em * .8f;
-        draw.AddLine(new(left, first - .55f * em), new(left, first + .55f * em), Line);
-        left += .85f * em;
+        if (jobWidth >= nameWidth)
+        {
+            Text(new(left, first), name, White);
+            left += nameWidth + em * .8f;
+            draw.AddLine(new(left, first - .55f * em), new(left, first + .55f * em), Line);
+            left += .85f * em;
+        }
         var switchStart = left + labelWidth + .62f * em;
         var switchEnd = switchStart + 2.34f * em;
         if (Hit("##rotation", new(left, first - .87f * em), new(switchEnd - left, 1.74f * em)))
@@ -77,13 +79,13 @@ internal sealed partial class DredgenWindow
         var active = combat.RotationEnabled;
         var hover = ImGui.IsItemHovered();
         if (hover) ImGui.SetTooltip("切换本次自动循环 · /ltpvp toggle");
-        Text(new(left, first), label, hover ? White : Soft, em * .92f);
+        Text(new(left, first), label, hover ? White : Soft);
         var r = em * .61f;
         var a = new Vector2(switchStart, first - r);
         var b = new Vector2(switchEnd, first + r);
-        if (active) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(0x222126ED), r + 2);
-        draw.AddRectFilled(a, b, active ? 0xF02612E0u : 0xE6393535u, r);
-        draw.AddRect(a, b, active ? Red : Line, r);
+        if (active) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(Skin.Accent, 42), r + 2);
+        draw.AddRectFilled(a, b, DredgenTheme.Ink(active ? Skin.Pressed : Skin.Raised), r);
+        draw.AddRect(a, b, active ? Accent : Line, r);
         draw.AddCircleFilled(new(active ? b.X - r : a.X + r, first), .69f * r, active ? White : Soft, 18);
         ToolboxHelp.Inline(ToolboxHelp.PvpRotation);
 
@@ -138,7 +140,7 @@ internal sealed partial class DredgenWindow
         var reset = search.Length > 0;
         var back = !reset && returnQuery != null;
         var icon = right - left > 6 * em;
-        draw.AddRectFilled(a, b, Surface(0xA2201C1C), .24f * em);
+        draw.AddRectFilled(a, b, Surface(Skin.Raised, 162), .24f * em);
         if (icon) Icon(Glyph.Search, new(left + .84f * em, mid), .9f * em, Muted);
         var input = left + (icon ? 1.24f * em : 0);
         ImGui.SetCursorScreenPos(new(input, a.Y));
@@ -164,7 +166,7 @@ internal sealed partial class DredgenWindow
             }
         }
         finally { ImGui.PopStyleColor(); }
-        draw.AddRect(a, b, ImGui.IsItemActive() ? Red : Line, .24f * em);
+        draw.AddRect(a, b, ImGui.IsItemActive() ? Accent : Line, .24f * em);
         if (reset && Tool(Glyph.Clear, new(right - h * .5f, mid), em * .73f, "清空搜索"))
             Navigate(View.Battle);
         else if (back && returnQuery is { } previous && Tool(Glyph.Back, new(right - h * .5f, mid), em * .73f, "返回搜索结果"))
@@ -183,21 +185,21 @@ internal sealed partial class DredgenWindow
         if (wide)
         {
             var command = "/dredgen";
-            var commandWidth = ImGui.CalcTextSize(command).X * .78f;
-            Text(new(right - commandWidth, mid), command, Soft, .78f * em);
+            var commandWidth = ImGui.CalcTextSize(command).X;
+            Text(new(right - commandWidth, mid), command, Soft);
             right -= commandWidth + .85f * em;
             draw.AddLine(new(right, mid - .4f * em), new(right, mid + .4f * em), Line);
             right -= .84f * em;
         }
         var through = preferences.Current.MouseClickThrough;
         var opacity = through ? "穿透中" : wide ? $"透明度   {Transparency}%" : $"{Transparency}%";
-        var opacityWidth = ImGui.CalcTextSize(opacity).X * .8f;
+        var opacityWidth = ImGui.CalcTextSize(opacity).X;
         right -= opacityWidth;
         if (Hit("##footerAlpha", new(right, mid - .72f * em), new(opacityWidth, 1.44f * em)))
             ImGui.OpenPopup("##appearance");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(through ? "按住 " + preferences.Current.InteractKey.Label +
-            " 可操作窗口，也可以输入 /dredgen mouse 关闭穿透。" : "调整透明度与鼠标穿透");
-        Text(new(right, mid), opacity, ImGui.IsItemHovered() ? White : through ? Red : Soft, .82f * em);
+            " 可操作窗口，也可以输入 /dredgen mouse 关闭穿透。" : "调整主题、透明度与鼠标穿透");
+        Text(new(right, mid), opacity, ImGui.IsItemHovered() ? White : through ? Accent : Soft);
         right -= em * 1.45f + ToolboxHelp.InlineWidth;
         if (Tool(Glyph.Copy, new(right, mid), em * .83f,
             Environment.TickCount64 < copiedUntil ? "已复制 /ltpvp toggle" : "复制总开关宏 · /ltpvp toggle"))
@@ -214,7 +216,7 @@ internal sealed partial class DredgenWindow
         var text = new Vector2(pos.X + pad + 1.42f * em, mid);
         var end = new Vector2(right - em, pos.Y + height);
         draw.PushClipRect(pos, end, true);
-        try { Text(text, status, Soft, em * .8f); }
+        try { Text(text, status, Soft); }
         finally { draw.PopClipRect(); }
         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(pos, end))
             ImGui.SetTooltip(status);

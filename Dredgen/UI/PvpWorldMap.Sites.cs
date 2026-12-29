@@ -128,16 +128,17 @@ internal sealed partial class PvpWorldMap
         if (split < 1) DottedArc(draw, at, radius, split, 1, remaining, width, center, disk);
     }
 
-    private static void SiteLabel(ImDrawListPtr draw, Vector2 at, string label, float h, uint ink,
+    private static void SiteLabel(ImDrawListPtr draw, Vector2 at, string label, uint ink,
         Vector2 min, Vector2 max, Vector2 center, float disk)
     {
-        var extent = .5f * ImGui.CalcTextSize(label) * (h / ImGui.GetFontSize());
+        var extent = .5f * ImGui.CalcTextSize(label);
         if (at.X - extent.X < min.X || at.Y - extent.Y < min.Y ||
             at.X + extent.X + 1 > max.X || at.Y + extent.Y + 1 > max.Y ||
             disk > 0 && Vector2.Distance(at, center) + extent.Length() + 1 > disk) return;
         var p = at - extent;
-        draw.AddText(ImGui.GetFont(), h, p + Vector2.One, 0xFF000000, label, 0);
-        draw.AddText(ImGui.GetFont(), h, p, ink, label, 0);
+        if (label.Length > 1)
+            draw.AddRectFilled(p, at + extent, 0xBE090807, 2f);
+        DredgenTheme.Label(draw, p, ink, label);
     }
 
     private static void DrawSite(ImDrawListPtr draw, PvpMapFrame frame, Site site, PvpMapProjection camera,
@@ -210,7 +211,7 @@ internal sealed partial class PvpWorldMap
             _ => null,
         };
         if (letter != null)
-            SiteLabel(draw, at, letter, Math.Clamp(r * 1.27f, 8, 14), color, min, max, center, disk);
+            SiteLabel(draw, at, letter, color, min, max, center, disk);
         else if (!damageable && site.Team != -1 && (disk <= 0 || Vector2.Distance(at, center) + 3 < disk))
         {
             draw.AddCircleFilled(at, 2.9f, 0xE0030507, 12);
@@ -220,9 +221,9 @@ internal sealed partial class PvpWorldMap
         if (!damageable && site.Owned && site.OwnershipDurationMs >= 1000)
         {
             var seconds = site.OwnershipDurationMs / 1000;
-            var h = Math.Clamp(r * 1.28f, 9f, 13f);
+            var h = ImGui.GetFontSize();
             SiteLabel(draw, at + Vector2.UnitY * (r + 2 + h * .5f), $"{seconds / 60}:{seconds % 60:00}",
-                h, color, min, max, center, disk);
+                color, min, max, center, disk);
         }
     }
 }

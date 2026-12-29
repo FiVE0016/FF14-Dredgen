@@ -6,10 +6,10 @@ namespace LocalToolkit;
 internal static class ToolboxUi
 {
 #if DREDGEN
-    internal static readonly Vector4 Accent = new(1f, .21f, .29f, .98f);
-    internal static Vector4 Selected => Background(new(.40f, .042f, .075f, .73f));
-    internal static Vector4 Rail => Background(new(.024f, .023f, .033f, .52f));
-    internal static Vector4 Surface => Background(new(.074f, .074f, .09f, .36f));
+    internal static Vector4 Accent => DredgenTheme.Accent;
+    internal static Vector4 Selected => Background(DredgenTheme.Selected);
+    internal static Vector4 Rail => Background(DredgenTheme.Rail);
+    internal static Vector4 Surface => Background(DredgenTheme.Surface);
 #else
     internal static readonly Vector4 Accent = new(.335f, .752f, .86f, .93f);
     internal static Vector4 Selected => Background(new(.054f, .255f, .33f, .78f));
@@ -135,9 +135,13 @@ internal static class ToolboxUi
 
     internal static void Section(string title)
     {
+#if DREDGEN
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Accent, title);
         ImGui.Separator();
+#else
+        WinMan.GhostUi.SectionLine(title, true);
+#endif
     }
 
     internal static bool Tab(string title, bool active, float width = 0)
@@ -181,11 +185,11 @@ internal static class ToolboxUi
             var draw = ImGui.GetWindowDrawList();
             float r = font * .55f, mid = start.Y + size.Y * .5f;
 #if DREDGEN
-            var color = value ? new Vector4(.90f, .067f, .154f, .94f) : new Vector4(.235f, .235f, .27f, .82f);
+            var color = value ? DredgenTheme.Accent : new Vector4(.235f, .235f, .27f, .82f);
             var knob = value ? new Vector4(.99f, .99f, 1f, .98f) : new Vector4(.69f, .69f, .73f, .93f);
 #else
-            var color = value ? new Vector4(.055f,.42f,.54f,.83f) : new Vector4(.17f,.25f,.32f,.72f);
-            var knob = value ? new Vector4(.64f,.86f,.91f,.95f) : new Vector4(.53f,.64f,.71f,.82f);
+            var color = value ? new Vector4(.045f,.56f,.68f,.97f) : new Vector4(.17f,.25f,.32f,.72f);
+            var knob = value ? new Vector4(.90f,.98f,1f,.98f) : new Vector4(.53f,.64f,.71f,.82f);
 #endif
             if (hover) color = Vector4.Lerp(color, Accent, .23f);
             draw.AddRectFilled(new(start.X, mid-r), new(start.X+size.X, mid+r), ImGui.GetColorU32(color), r);

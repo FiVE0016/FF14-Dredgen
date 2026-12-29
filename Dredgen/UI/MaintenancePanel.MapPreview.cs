@@ -54,7 +54,7 @@ internal static partial class MaintenancePanel
             if (PvpTerrain.Ready(layer) is { } terrain)
                 PvpWorldMap.DrawMinimap(draw, terrain, PreviewMapFrame(preview, layer, reach, outer), cfg.PvpMap, palette,
                     new(center, radius), axes, unit, retreat);
-            else draw.AddText(center - ImGui.CalcTextSize("地形加载中") * .5f, palette.HudText,
+            else DredgenTheme.Label(draw, center - ImGui.CalcTextSize("地形加载中") * .5f, palette.HudText,
                 PvpTerrain.Failed(layer) ? "地形不可用" : "地形加载中");
         }
         else if (cfg.PvpMapView == 1)
@@ -70,7 +70,7 @@ internal static partial class MaintenancePanel
             if (reach <= outer) draw.AddCircle(center, inner, rings.Inner, 72, 1.55f);
             draw.AddLine(center - Vector2.UnitY * radius, center + Vector2.UnitY * radius, PvpRadarColors.Opacity(palette.Grid, 85));
             draw.AddLine(center - Vector2.UnitX * radius, center + Vector2.UnitX * radius, PvpRadarColors.Opacity(palette.Grid, 85));
-            draw.AddText(center + axes.Screen(-Vector2.UnitY) * (radius - unit) - new Vector2(.3f, .5f) * unit, palette.North, "N");
+            DredgenTheme.Label(draw, center + axes.Screen(-Vector2.UnitY) * (radius - unit) - new Vector2(.3f, .5f) * unit, palette.North, "N");
             foreach (ref readonly var actor in preview.Contacts)
                 DrawRadarContact(draw, center + axes.Screen(new(actor.X, actor.Z)) * scale, unit * 1.12f, palette, actor, reach, cfg.PvpMap);
             PvpWorldMap.DrawSelf(draw, center, unit, axes.Heading(preview.Heading), inner, default, 0, palette);

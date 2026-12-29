@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Dredgen</AssemblyName>
     <RootNamespace>LocalToolkit</RootNamespace>
-    <Version>1.0.0.67</Version>
-    <AssemblyVersion>1.0.0.67</AssemblyVersion>
-    <FileVersion>1.0.0.67</FileVersion>
+    <Version>1.0.0.68</Version>
+    <AssemblyVersion>1.0.0.68</AssemblyVersion>
+    <FileVersion>1.0.0.68</FileVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DefineConstants>$(DefineConstants);DREDGEN</DefineConstants>

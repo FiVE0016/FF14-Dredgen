@@ -204,7 +204,7 @@ internal sealed partial class PvpWorldMap
             {
                 var label = end - text - new Vector2(unit * .65f);
                 draw.AddRectFilled(label - new Vector2(unit * .28f), end, PvpRadarColors.Opacity(colors.HudBack, 220));
-                draw.AddText(label, colors.HudText, info);
+                DredgenTheme.Label(draw, label, colors.HudText, info);
             }
             var width = end.X - start.X;
             if (width > 20 * unit)
@@ -214,7 +214,7 @@ internal sealed partial class PvpWorldMap
                 var hintWidth = ImGui.CalcTextSize(hint).X;
                 if (hintWidth + 14 * unit > width) hintWidth = ImGui.CalcTextSize(hint = original).X;
                 if (hintWidth + 14 * unit <= width)
-                    draw.AddText(new Vector2(end.X - hintWidth - 3.1f * unit, start.Y + .75f * unit), colors.HudSecondary, hint);
+                    DredgenTheme.Label(draw, new Vector2(end.X - hintWidth - 3.1f * unit, start.Y + .75f * unit), colors.HudSecondary, hint);
             }
         }
         finally { draw.PopClipRect(); }
@@ -284,8 +284,8 @@ internal sealed partial class PvpWorldMap
             var north = axes.Screen(-Vector2.UnitY);
             var offset = Vector2.Dot(north, retreat) > .74f ? 2.05f : .85f;
             var n = center + north * Math.Max(0, radius - unit * offset) - ImGui.CalcTextSize("N") * .5f;
-            draw.AddText(n + Vector2.One, 0xFF000000, "N");
-            draw.AddText(n, colors.North, "N");
+            draw.AddCircleFilled(n + ImGui.CalcTextSize("N") * .5f, unit * .58f, 0xBB090807, 16);
+            DredgenTheme.Label(draw, n, colors.North, "N");
             return true;
         }
         finally
@@ -307,17 +307,20 @@ internal sealed partial class PvpWorldMap
         if ((expanded ?? PlaceMiniInfo(mini, cfg.PvpMap, slots, unit, screen, size)) is not { } layout) return;
         var counts = CountPlayers(frame);
         var index = 0;
-        var font = ImGui.GetFont();
         void Row(string label, uint ink)
         {
             var top = layout.At(index++);
-            var pixels = ImGui.CalcTextSize(label).X;
-            var h = Math.Min(.91f, (layout.Cell.X - .6f * unit) / Math.Max(pixels, 1)) * unit;
+            // Keep all values and the native font. Tighten only the gaps if necessary.
+            var width = layout.Cell.X - .56f * unit;
+            if (ImGui.CalcTextSize(label).X > width)
+                label = label.Replace("   ", " ").Replace("  ", " ");
+            if (ImGui.CalcTextSize(label).X > width)
+                label = label.Replace(" ", "");
             if (!layers.Begin(draw, top, top + layout.Cell)) return;
             try
             {
                 draw.AddRectFilled(top, top + layout.Cell, PvpRadarColors.Opacity(cfg.PvpRadarColors.HudBack, 217), .16f * unit);
-                draw.AddText(font, h, top + new Vector2(unit * .28f, (layout.Cell.Y - h) * .5f), ink, label, 0);
+                DredgenTheme.Label(draw, top + new Vector2(unit * .28f, (layout.Cell.Y - ImGui.GetFontSize()) * .5f), ink, label);
             }
             finally { layers.End(draw); }
         }

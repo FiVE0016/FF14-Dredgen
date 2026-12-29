@@ -16,6 +16,7 @@ public sealed partial class Configuration : IPluginConfiguration
     public ShortcutBinding OriginalMapKey { get; set => field = value is { Valid: true } ? value : ShortcutBinding.AltKey; } = ShortcutBinding.AltKey;
     [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace, TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None)]
     public ShortcutBinding NorthUpKey { get; set => field = value is { Valid: true } ? value : ShortcutBinding.Control; } = ShortcutBinding.Control;
+    public int InterfaceTheme { get; set => field = DredgenTheme.Normalize(value); } = DredgenTheme.Den;
     internal const int DefaultTransparency = 30;
     public int UiTransparency
     {

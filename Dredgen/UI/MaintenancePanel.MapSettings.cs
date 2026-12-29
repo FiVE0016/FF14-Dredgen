@@ -111,12 +111,12 @@ internal static partial class MaintenancePanel
             var draw = ImGui.GetWindowDrawList();
             PvpWorldMap.DrawResourceRing(draw, start + new Vector2(radius + 2, height * .5f), radius,
                 Math.Clamp(.95f + size * .065f, 1.15f, 1.7f), fraction, ink, colors.NeutralSite);
-            draw.AddText(start + new Vector2(gap, (height - unit) * .5f), ImGui.GetColorU32(ImGuiCol.Text), label);
+            DredgenTheme.Label(draw, start + new Vector2(gap, (height - unit) * .5f), ImGui.GetColorU32(ImGuiCol.Text), label);
             ImGui.Dummy(new Vector2(width, height));
         }
         var spawn = ImGui.GetCursorScreenPos();
         PvpWorldMap.DrawSpawnRing(ImGui.GetWindowDrawList(), spawn + new Vector2(6, height * .5f), colors.UpcomingSite);
-        ImGui.GetWindowDrawList().AddText(spawn + new Vector2(15, (height - unit) * .5f),
+        DredgenTheme.Label(ImGui.GetWindowDrawList(), spawn + new Vector2(15, (height - unit) * .5f),
             ImGui.GetColorU32(ImGuiCol.Text), "刷新点");
         ImGui.Dummy(new Vector2(15 + ImGui.CalcTextSize("刷新点").X + .5f * unit, height));
         Sample("大冰余 75%", 554, 'A', colors.NeutralSite, .75f);

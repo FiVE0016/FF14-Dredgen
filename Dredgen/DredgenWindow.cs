@@ -45,6 +45,12 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             Open();
             return;
         }
+        if (command is "appearance" or "theme" or "主题")
+        {
+            Visit(ToolboxHelp.Appearance);
+            Open();
+            return;
+        }
         if (command == "mouse")
         {
             if (preferences.Current.MouseClickThrough) Save(c => c.MouseClickThrough = false);
@@ -137,6 +143,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             && Environment.TickCount64 >= nextTacticalDraw;
         if (!open && !combat.QuickOpen && !hud) return;
         if (transparencyPreview != null && ImGui.GetFrameCount() - previewFrame > 1) transparencyPreview = null;
+        using var colors = new DredgenTheme.Scope(cfg.InterfaceTheme);
         using var theme = new ToolboxUi.Theme(Transparency);
         if (hud)
         {
@@ -168,7 +175,8 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
         if (!ImGui.BeginPopup("##appearance")) return;
         try
         {
-            ToolboxUi.Section("DREDGEN   ·   界面透明度");
+            DrawThemePicker();
+            ToolboxUi.Section("界面透明度");
             var percent = Transparency;
             var commit = PvpNumber.Int("##transparency", ref percent, 5, 85, "%d%%", 12 * ImGui.GetFontSize(), out var active);
             if (active)

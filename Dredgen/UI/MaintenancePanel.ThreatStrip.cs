@@ -50,6 +50,6 @@ internal static partial class MaintenancePanel
         var offset = start + new Vector2(.22f * em, Math.Max(0, (end.Y - start.Y - extent.Y) * .5f));
         var back = new Vector2(offset.X + extent.X + .22f * em, end.Y);
         draw.AddRectFilled(start, back, PvpRadarColors.Opacity(colors.HudBack, 198), .2f * em);
-        draw.AddText(offset, row.Rank > 0 ? colors.Warning : colors.HudText, text);
+        DredgenTheme.Label(draw, offset, row.Rank > 0 ? colors.Warning : colors.HudText, text);
     }
 }
