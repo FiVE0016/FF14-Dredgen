@@ -1,3 +1,4 @@
+using System.Numerics;
 using LocalToolkit;
 
 internal static class AwarenessTests
@@ -190,5 +191,63 @@ internal static class AwarenessTests
         a.Complete(100);
         check(a.ScanRadius == 19.5f && a.Contacts.Length == 1 && a.Contacts[0].Id == 10,
             "minimap-derived tactical radius retains fractional metres and its exact boundary");
+
+        var floor = new Vector3(3, 7, 5);
+        Vector3? Flat(Vector2 xz) => new Vector3(xz.X, 7, xz.Y);
+        Vector3? Near(Vector3 p, float xz, float y) => xz <= 1 && y <= 1 ? p : null;
+        check(PvpAwareness.MeshPoint(floor, false, null, null, null, null) == null,
+            "retreat hints have no mandatory navigator");
+        check(PvpAwareness.MeshPoint(floor, false, Flat, null, null, null) == floor &&
+            PvpAwareness.MeshPoint(floor, true, null, null, Near, null) == floor &&
+            PvpAwareness.MeshPoint(floor, true, null, null, null, Near) == floor,
+            "each standalone navigator can check the retreat floor");
+        check(PvpAwareness.MeshPoint(floor, false, Flat, null, (_, _, _) => throw new Exception(), null) == floor &&
+            PvpAwareness.MeshPoint(floor, true, _ => throw new Exception(), (p, _) => p, null, null) == floor,
+            "prefer the local query on flat ground but always use a height on stacked floors");
+        check(PvpAwareness.MeshPoint(floor, false, _ => floor + Vector3.UnitY * 8, null,
+                (_, _, _) => floor + Vector3.UnitX, Near) == floor &&
+            PvpAwareness.MeshPoint(floor, true, null, null, (_, _, _) => new Vector3(float.NaN), null) == null,
+            "reject bridges and off-path samples, try the next provider, never accept a nonfinite point");
+        void Scan(long tick)
+        {
+            a.Begin(tick, 0);
+            Enemy(2, 6, 0);
+            a.Complete(20);
+        }
+        Scan(60000);
+        var original = a.SafeAngle;
+        a.CheckRetreat(floor, (_, _) => null);
+        check(a.SafeAngle == original && a.Retreat && !a.ShouldGuard,
+            "unavailable meshes retain the pressure angle and defensive decisions");
+        Scan(60500);
+        var probes = 0;
+        a.CheckRetreat(floor, (_, _) => ++probes > 1);
+        var alternate = a.SafeAngle;
+        check(probes == 2 && alternate > original && MathF.Sin(alternate) < -.8f && a.Retreat && !a.ShouldGuard,
+            "a blocked westward hint shifts slightly while still moving away from eastern pressure");
+        Scan(60600);
+        a.CheckRetreat(floor, (_, _) => throw new Exception());
+        check(a.SafeAngle == alternate, "reuse a recent terrain hint at the same position");
+        Scan(60700);
+        a.CheckRetreat(floor + 3 * Vector3.UnitY, (_, _) => throw new Exception());
+        check(a.SafeAngle == original, "never reuse a terrain hint on another floor");
+        a.Begin(60800, 0);
+        Enemy(2, 6, 0);
+        Enemy(3, 0, 9);
+        Enemy(4, 0, -9);
+        a.Complete(20);
+        a.CheckRetreat(floor, (_, _) => throw new Exception());
+        check(MathF.Abs(a.SafeAngle - original) < .001f, "new flanking opponents override a cached angle");
+        a.Begin(61000, 0);
+        Enemy(2, 6, 0);
+        Enemy(3, 0, 9);
+        Enemy(4, 0, -9);
+        a.Complete(20);
+        a.CheckRetreat(floor, (_, end) => MathF.Abs(end.Z - floor.Z) > 1);
+        check(MathF.Abs(a.SafeAngle - original) < .001f, "do not detour into enemies even if a lateral path looks open");
+        a.Reset();
+        Scan(61100);
+        a.CheckRetreat(floor, (_, _) => true);
+        check(a.SafeAngle == original, "reset clears old mesh hints, direct retreats stay unchanged");
     }
 }

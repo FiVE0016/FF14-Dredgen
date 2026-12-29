@@ -7,15 +7,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Dredgen</AssemblyName>
     <RootNamespace>LocalToolkit</RootNamespace>
-    <Version>1.0.0.62</Version>
-    <AssemblyVersion>1.0.0.62</AssemblyVersion>
-    <FileVersion>1.0.0.62</FileVersion>
+    <Version>1.0.0.63</Version>
+    <AssemblyVersion>1.0.0.63</AssemblyVersion>
+    <FileVersion>1.0.0.63</FileVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DefineConstants>$(DefineConstants);DREDGEN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../LicenseAcceptance.cs;../LicenseGate.cs" LinkBase="Shared" />
+    <Compile Include="../LicenseAcceptance.cs;../LicenseGate.cs;../NavigationPolicy.cs" LinkBase="Shared" />
     <EmbeddedResource Include="../LICENSE" LogicalName="LocalToolkit.License" WithCulture="false" />
     <Compile Include="../ConfigStorage*.cs;../ReloadBridge*.cs;../DailyTiming*.cs" LinkBase="Shared" />
     <!-- Compile shared source directly. Neither installed plugin loads its sibling DLL. -->

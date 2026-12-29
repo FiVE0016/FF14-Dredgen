@@ -97,9 +97,74 @@ internal sealed class PvpAwareness
     internal bool Retreat { get; private set; }
     internal float Heading { get; private set; }
     internal float SafeAngle { get; private set; } = float.NaN;
+    private long probeAt;
+    private Vector3 probeOrigin;
+    private float suggested = float.NaN;
+
+    // Display hints only. Never turn a point sample into a movement order.
+    // Null means the provider cannot verify this floor. Keep the pressure angle.
+    internal void CheckRetreat(Vector3 origin, Func<Vector3, Vector3, bool?> clear)
+    {
+        if (!Retreat || !float.IsFinite(SafeAngle) || !float.IsFinite(origin.LengthSquared()))
+        {
+            suggested = float.NaN;
+            return;
+        }
+        if (now < probeAt && now >= probeAt - 500)
+        {
+            if (float.IsFinite(suggested) && Vector3.DistanceSquared(origin, probeOrigin) < 1 &&
+                MathF.Cos(suggested - SafeAngle) >= .5f && AwayFromEnemies(suggested))
+                SafeAngle = suggested;
+            return;
+        }
+        probeAt = now + 500;
+        probeOrigin = origin;
+        suggested = float.NaN;
+        ReadOnlySpan<int> turns = [0, 30, -30, 55, -55];
+        foreach (var degrees in turns)
+        {
+            var angle = SafeAngle + degrees * (MathF.PI / 180);
+            if (degrees != 0 && !AwayFromEnemies(angle)) continue;
+            var end = origin + 6 * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
+            var pass = clear(origin, end);
+            if (pass == null) return;
+            if (!pass.Value) continue;
+            if (degrees != 0) SafeAngle = suggested = MathF.Atan2(end.X - origin.X, end.Z - origin.Z);
+            return;
+        }
+    }
+
+    private bool AwayFromEnemies(float angle)
+    {
+        var direction = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
+        foreach (ref readonly var c in Contacts)
+        {
+            if (!c.Enemy || c.DistanceSquared > Nearby * Nearby) continue;
+            var toward = Vector2.Dot(direction, new(c.X, c.Z));
+            if (toward > 0 && (c.DistanceSquared <= 144 || toward * toward >= .5f * c.DistanceSquared))
+                return false;
+        }
+        return true;
+    }
+
+    internal static bool SameFloor(Vector3 floor, Vector3? sample) => sample is { } p &&
+        MathF.Abs(p.Y - floor.Y) <= .7f && Vector2.DistanceSquared(new(p.X, p.Z), new(floor.X, floor.Z)) <= .36f;
+
+    internal static Vector3? MeshPoint(Vector3 floor, bool layered, Func<Vector2, Vector3?>? nav,
+        Func<Vector3, Vector3, Vector3?>? precise, Func<Vector3, float, float, Vector3?>? vna,
+        Func<Vector3, float, float, Vector3?>? realm)
+    {
+        // A 2D projection can land on a bridge. Use the actual 3D floor instead.
+        if (!layered && nav?.Invoke(new(floor.X, floor.Z)) is { } point && SameFloor(floor, point)) return point;
+        if (precise?.Invoke(floor, new(.6f, .7f, .6f)) is { } fixedY && SameFloor(floor, fixedY)) return fixedY;
+        if (vna?.Invoke(floor, .6f, .7f) is { } fallback && SameFloor(floor, fallback)) return fallback;
+        return realm?.Invoke(floor, .6f, .7f) is { } last && SameFloor(floor, last) ? last : null;
+    }
 
     internal void Reset()
     {
+        probeAt = 0;
+        suggested = float.NaN;
         players.Clear();
         Begin(0, 0);
     }

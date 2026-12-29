@@ -1,5 +1,8 @@
+using System.Numerics;
+using System.Reflection;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
@@ -24,6 +27,84 @@ internal sealed unsafe partial class PvpCombatModule
     internal (uint Zone, System.Numerics.Vector2 Origin) TacticalMapCenter => (tacticalZone, tacticalOrigin);
     private long nextTacticalScan, nextTacticalWarning;
     internal PvpAwareness Awareness { get; } = new();
+
+    // Only cache the read-only channels. A provider can be unloaded between
+    // samples, so bind to its verified live assembly anew on each probe.
+    private sealed class RetreatMesh(IDalamudPluginInterface api)
+    {
+        private readonly NavigationChannel nav = new(api.GetIpcSubscriber<Vector2, Vector3?>("Navex.Query.ResolveWorldXZ"));
+        private readonly NavigationChannel precise = new(api.GetIpcSubscriber<Vector3, Vector3, Vector3?>("Navex.Query.Ground.NearestPoint"));
+        private readonly NavigationChannel ground = new(api.GetIpcSubscriber<bool>("Navex.Nav.IsGroundReady"));
+        private readonly NavigationChannel building = new(api.GetIpcSubscriber<bool>("Navex.Nav.IsBuilding"));
+        private readonly NavigationChannel plan = new(api.GetIpcSubscriber<ulong>("Navex.Move.CurrentPlanID"));
+        private readonly NavigationChannel vna = new(api.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPoint"));
+        private readonly NavigationChannel ready = new(api.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady"));
+        private readonly NavigationChannel calculating = new(api.GetIpcSubscriber<bool>("vnavmesh.Nav.PathfindInProgress"));
+        private readonly NavigationChannel simple = new(api.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress"));
+        private readonly NavigationChannel moving = new(api.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning"));
+        private readonly NavigationChannel realm = new(api.GetIpcSubscriber<Vector3, float, float, Vector3?>("MappingTheRealm.GetNearestPointOnMesh"));
+        private readonly NavigationChannel mesh = new(api.GetIpcSubscriber<(uint, bool, bool, bool, bool, float)>("MappingTheRealm.GetMeshStatus"));
+        private readonly NavigationChannel available = new(api.GetIpcSubscriber<bool>("MappingTheRealm.IsReady"));
+        private readonly NavigationChannel searching = new(api.GetIpcSubscriber<bool>("MappingTheRealm.IsPathfinding"));
+        private readonly NavigationChannel walking = new(api.GetIpcSubscriber<bool>("MappingTheRealm.IsMoving"));
+        private readonly NavigationChannel pathing = new(api.GetIpcSubscriber<bool>("MappingTheRealm.IsPathing"));
+
+        private Assembly? Provider(NavigationChannel channel, string name)
+        {
+            var a = channel.Handler?.Method.Module.Assembly;
+            return a != null && a.GetName().Name == name &&
+                api.GetPlugin(a) is { IsLoaded: true } plugin && plugin.InternalName == name ? a : null;
+        }
+
+        private static T? Bind<T>(NavigationChannel channel, Assembly a) where T : Delegate =>
+            channel.Handler is T f && f.Method.Module.Assembly == a ? f : null;
+
+        private static bool? Flag(NavigationChannel channel, Assembly a) => Bind<Func<bool>>(channel, a)?.Invoke();
+
+        internal Vector3? Sample(Vector3 floor, bool layered, uint zone)
+        {
+            Func<Vector2, Vector3?>? flat = null;
+            Func<Vector3, Vector3, Vector3?>? spatial = null;
+            if (Provider(nav, "Navex") is { } n && Flag(ground, n) == true && Flag(building, n) == false)
+            {
+                if (Bind<Func<ulong>>(plan, n)?.Invoke() != 0) return null;
+                flat = Bind<Func<Vector2, Vector3?>>(nav, n);
+                spatial = Bind<Func<Vector3, Vector3, Vector3?>>(precise, n);
+            }
+            Vector3? Vnav(Vector3 point, float xz, float y)
+            {
+                if (Provider(vna, "vnavmesh") is not { } v || Flag(ready, v) != true ||
+                    Flag(calculating, v) != false || Flag(simple, v) != false || Flag(moving, v) != false) return null;
+                return Bind<Func<Vector3, float, float, Vector3?>>(vna, v)?.Invoke(point, xz, y);
+            }
+            Vector3? Realm(Vector3 point, float xz, float y)
+            {
+                if (Provider(realm, "MappingTheRealm") is not { } r || Flag(available, r) != true ||
+                    Flag(searching, r) != false || Flag(walking, r) != false || Flag(pathing, r) != false ||
+                    Bind<Func<(uint, bool, bool, bool, bool, float)>>(mesh, r)?.Invoke() is not
+                        { Item2: true, Item5: false } status || status.Item1 != zone) return null;
+                return Bind<Func<Vector3, float, float, Vector3?>>(realm, r)?.Invoke(point, xz, y);
+            }
+            return PvpAwareness.MeshPoint(floor, layered, flat, spatial, Vnav, Realm);
+        }
+    }
+
+    private RetreatMesh? retreatMesh;
+    private bool? RetreatClear(Vector3 origin, Vector3 end)
+    {
+        // Reject walls and missing floors before touching any optional service.
+        // Check halfway as well, so an isolated platform is not a valid exit.
+        if (!TryPvpGround(origin, Vector3.Lerp(origin, end, .5f), 4, out var mid) ||
+            !TryPvpGround(origin, end, 7, out var floor) ||
+            MathF.Abs(mid.Y - origin.Y) > 1.25f || MathF.Abs(floor.Y - mid.Y) > 1.25f ||
+            !GroundLineClear(mid, floor)) return false;
+        var layered = MathF.Abs(floor.Y - origin.Y) > .5f;
+        foreach (ref readonly var c in Awareness.Contacts)
+            if (c.DistanceSquared < 144 && MathF.Abs(c.HeightDelta) > 2) { layered = true; break; }
+        // At most one candidate reaches IPC per scan. A missing/ambiguous
+        // mesh is not evidence of an obstacle and must not produce a new hint.
+        return (retreatMesh ??= new(pi)).Sample(floor, layered, tacticalZone) != null ? true : null;
+    }
 
     // This receiver can run on a network thread. Never store native pointers, resolve
     // objects or inspect the game sheets here. Drop excess events instead of blocking a frame.
@@ -336,6 +417,11 @@ internal sealed unsafe partial class PvpCombatModule
                     Awareness.Hit(stamp, effect.Source, effect.Target, tacticalSelf, single);
                 }
                 Awareness.Complete(Health(player));
+                if (cfg.PvpRetreat && Awareness.Retreat)
+                {
+                    try { Awareness.CheckRetreat(origin, RetreatClear); }
+                    catch (Exception) { /* Optional mesh failures must never reset combat awareness. */ }
+                }
                 if (cfg.PvpAutoDash && cfg.PvpFocusDefense && cfg.PvpRetreat && Mode == PvpControlMode.Automatic)
                     engagePressure.Observe(now, PvpGuardPolicy.Guarded(statusBuffer[..CopyStatuses(player, statusBuffer)]),
                         Awareness.Targeting, Awareness.Attackers);
