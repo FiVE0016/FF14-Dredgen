@@ -45,7 +45,6 @@ internal sealed partial class DredgenWindow
         ImGui.Spacing();
     }
 
-    internal string? DirectorImagePath { get; init; }
     private long nextDirectorLoad;
 
     // The rail, compact toolbar, heading and each preview share the same artwork.
@@ -64,12 +63,12 @@ internal sealed partial class DredgenWindow
         Icon(glyph, center, size * .68f, color);
     }
 
-    // The Director image is local and optional. Both color emblems come from the
-    // same 1920 x 1080 original. Do not tint the art or include the connecting rule.
+    // Two 100 x 100 tiles sampled without scaling from the Director artwork.
+    // Keep the original half-pixel positions and crop the connecting rule below.
     private static Vector2? DirectorOrigin(int theme, int width, int height) => (theme, width, height) switch
     {
-        (DredgenTheme.Crucible, 1920, 1080) => new(787, 897.5f),
-        (DredgenTheme.Gambit, 1920, 1080) => new(911.5f, 897.5f),
+        (DredgenTheme.Crucible, 200, 100) => new(2, 1.5f),
+        (DredgenTheme.Gambit, 200, 100) => new(101.5f, 1.5f),
         _ => null,
     };
 
@@ -77,13 +76,12 @@ internal sealed partial class DredgenWindow
     {
         var wolf = theme == DredgenTheme.Den;
         ref var retry = ref (wolf ? ref nextIconLoad : ref nextDirectorLoad);
-        if (textures == null || Environment.TickCount64 < retry || (!wolf && DirectorImagePath == null))
+        if (textures == null || Environment.TickCount64 < retry)
             return false;
         try
         {
-            var image = wolf
-                ? textures.GetFromManifestResource(typeof(DredgenWindow).Assembly, "Dredgen.Art.Wolf.png")
-                : textures.GetFromFile(DirectorImagePath!);
+            var image = textures.GetFromManifestResource(typeof(DredgenWindow).Assembly,
+                wolf ? "Dredgen.Art.Wolf.png" : "Dredgen.Art.Director.png");
             if (image.GetWrapOrDefault() is not { } texture) return false;
             var draw = ImGui.GetWindowDrawList();
             var edge = MathF.Round(size);

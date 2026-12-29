@@ -62,10 +62,7 @@ public sealed partial class Plugin : IDisposable
             hooks = new(interop, framework, clientState, objects, log, combat);
             try { monk = new(daily, pi, preferences, framework, log); }
             catch (Exception e) { log.Warning("武僧连击补丁未加载。{Error}", DiagnosticPrivacy.Error(e)); }
-            window = new(preferences, combat, monk, log, () => boss.PvpStatus, textures)
-            {
-                DirectorImagePath = FindDirectorImage(),
-            };
+            window = new(preferences, combat, monk, log, () => boss.PvpStatus, textures);
             MaintenancePanel.BlessingStatus = () => blessing.Status;
             crystalWheel = new(pi, log);
             window.CrystalWheel = crystalWheel;
@@ -96,20 +93,6 @@ public sealed partial class Plugin : IDisposable
         {
             Dispose();
             throw;
-        }
-    }
-
-    private string? FindDirectorImage()
-    {
-        try
-        {
-            var path = Path.Combine(pi.GetPluginConfigDirectory(), "Director.jpg");
-            return File.Exists(path) ? path : null;
-        }
-        catch (Exception ex)
-        {
-            log.Warning("未读取可选主题徽记，{Error}", DiagnosticPrivacy.Error(ex));
-            return null;
         }
     }
 
