@@ -34,14 +34,16 @@ internal readonly record struct PvpCrystalAnchor(float X, float Y, float Width, 
 
     // A boxed integer is all that crosses the plugin boundary. Never cache
     // another assembly, an addon pointer or the draw order of a different layer.
+    internal static int? MapPolicy => AppDomain.CurrentDomain.GetData("LocalToolkit.Minimap.Order.v1") as int?;
+
     internal static (uint Layer, ushort Order) StandaloneLayer(uint layer, ushort order) =>
-        AppDomain.CurrentDomain.GetData("LocalToolkit.Minimap.Order.v1") switch
+        MapPolicy switch
         {
             3 => (3u, 0),
-            // The independent disk has no native order. Leave room for
-            // hotbars on layer 5 even when the native map isn't loaded.
-            5 or 6 => (6u, 0),
-            4 when layer is 3 or 5 or 6 => (4u, 0),
+            // AG publishes a preference, not the actual depth. A CC disk
+            // has no native layer and must also yield to the last HUD list.
+            5 or 6 => (PvpMiniLayers.BehindAll, 0),
+            4 when layer is 3 or >= 5 => (4u, 0),
             _ => (layer, order),
         };
 
@@ -161,7 +163,8 @@ internal sealed unsafe partial class PvpCombatModule
         {
             loggedCrystal = zone;
             log.Information("[PvP] 水晶冲突独立小地图，区域 {Zone}，定位 {Anchor}，半径 {Pixels} 像素，视野 {Range} 米，层级 {Layer}，绘序 {Order}。",
-                zone, crystalAnchor.Valid ? "局外布局" : "右上备用", mini.Radius, mini.Range, layer, order);
+                zone, crystalAnchor.Valid ? "局外布局" : "右上备用", mini.Radius, mini.Range,
+                layer == PvpMiniLayers.BehindAll ? "始终置底" : layer.ToString(), order);
         }
         return true;
     }

@@ -32,10 +32,11 @@ internal sealed class PvpMiniLayers
     internal bool FullyCovered { get; private set; }
     internal string? SkipReason { get; private set; }
 
-    // CN: adjacent layers 3 / 4 / 5 draw front / ordinary HUD / back. Follow the
-    // real addon, including restores, independent of which plugin moved it.
+    // This sentinel is for clipping only. Never write it into an addon or
+    // the saved layout. Real layers still follow the current CN draw order.
+    internal const uint BehindAll = uint.MaxValue;
     internal static bool Above(uint mapLayer, ushort mapOrder, uint layer, ushort order) =>
-        layer < mapLayer || layer == mapLayer && order is > 0 and < ushort.MaxValue &&
+        mapLayer == BehindAll || layer < mapLayer || layer == mapLayer && order is > 0 and < ushort.MaxValue &&
         mapOrder is > 0 and < ushort.MaxValue && order > mapOrder;
 
     internal unsafe void Capture(AtkStage* stage, AddonNaviMap* nav, Vector2 origin, Vector2 size)
@@ -63,7 +64,8 @@ internal sealed class PvpMiniLayers
             if (PvpNativeMaps.Visible(node) && PvpNativeMaps.Bounds(node, out var p, out var span, out _))
                 northLock = new(origin + p, origin.X + p.X + span.X, origin.Y + p.Y + span.Y);
         }
-        CaptureWindows(stage, &nav->AtkUnitBase, nav->DepthLayer, nav->DrawOrderIndex, origin, size);
+        var depth = PvpCrystalAnchor.MapPolicy is 5 or 6 ? BehindAll : nav->DepthLayer;
+        CaptureWindows(stage, &nav->AtkUnitBase, depth, nav->DrawOrderIndex, origin, size);
     }
 
     internal unsafe void CaptureStandalone(AtkStage* stage, uint mapLayer, ushort mapOrder)
@@ -87,10 +89,12 @@ internal sealed class PvpMiniLayers
             var unit = entries[i].Value;
             if (unit == null || unit == map || !unit->IsReady || !unit->IsVisible || unit->Alpha == 0 ||
                 unit->UiFlagsHideCount != 0) continue;
-            // Transparent HUD roots and collision rectangles are never masks.
+            // Some HUDs paint directly into a compact root instead of a
+            // WindowNode. Never use an arbitrary collision canvas as a mask.
             var area = unit->Name.StartsWith("AreaMap\0"u8);
             var hotbar = HotbarSlots(unit->Name);
-            if ((unit->WindowNode == null && !area && hotbar == 0) || unit->Name.StartsWith("_NaviMap\0"u8)) continue;
+            var compact = mapLayer == BehindAll && unit->WindowNode == null && CompactHud(unit->Name);
+            if ((unit->WindowNode == null && !area && hotbar == 0 && !compact) || unit->Name.StartsWith("_NaviMap\0"u8)) continue;
             if (!Above(mapLayer, mapOrder, unit->DepthLayer, unit->DrawOrderIndex))
             {
                 var orderUnknown = unit->DepthLayer == mapLayer &&
@@ -109,10 +113,16 @@ internal sealed class PvpMiniLayers
             if (!PvpNativeMaps.Visible(body) || !PvpNativeMaps.Bounds(body, out var pos, out var span, out _)) continue;
             // A chat canvas can be almost the entire viewport even when the
             // visible chat panel occupies only a small corner.
-            if (unit->Name.StartsWith("ChatLog"u8) && span.X >= size.X * .75f && span.Y >= size.Y * .65f) continue;
+            if ((compact || unit->Name.StartsWith("ChatLog"u8)) && span.X >= size.X * .75f && span.Y >= size.Y * .65f) continue;
             Cover(origin + pos, origin + pos + span);
         }
     }
+
+    private static bool CompactHud(ReadOnlySpan<byte> name) =>
+        name.StartsWith("JobHud"u8) || name.StartsWith("_PartyList\0"u8) ||
+        name.StartsWith("_ParameterWidget\0"u8) || name.StartsWith("_MainCommand\0"u8) ||
+        name.StartsWith("_TargetInfo"u8) || name.StartsWith("_FocusTargetInfo\0"u8) ||
+        name.StartsWith("_EnemyList\0"u8) || name.StartsWith("_AllianceList"u8);
 
     // Only known API 15 action-bar layouts can be interpreted as AddonActionBarBase.
     private static int HotbarSlots(ReadOnlySpan<byte> name)
