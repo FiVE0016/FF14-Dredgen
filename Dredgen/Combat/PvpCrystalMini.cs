@@ -32,20 +32,8 @@ internal readonly record struct PvpCrystalAnchor(float X, float Y, float Width, 
         return new(origin + mid, radius) { Range = range };
     }
 
-    // A boxed integer is all that crosses the plugin boundary. Never cache
-    // another assembly, an addon pointer or the draw order of a different layer.
-    internal static int? MapPolicy => AppDomain.CurrentDomain.GetData("LocalToolkit.Minimap.Order.v1") as int?;
-
     internal static (uint Layer, ushort Order) StandaloneLayer(uint layer, ushort order) =>
-        MapPolicy switch
-        {
-            3 => (3u, 0),
-            // AG publishes a preference, not the actual depth. A CC disk
-            // has no native layer and must also yield to the last HUD list.
-            5 or 6 => (PvpMiniLayers.BehindAll, 0),
-            4 when layer is 3 or >= 5 => (4u, 0),
-            _ => (layer, order),
-        };
+        MinimapLayerLink.Resolve(layer, order, true);
 
     internal static int Step(int range, bool closer) =>
         Math.Clamp(closer ? Math.Min(range - 1, (int)Math.Round(range / 1.25f))
@@ -60,6 +48,7 @@ internal sealed unsafe partial class PvpCombatModule
     private string? anchorPath;
     private bool anchorLoaded, cacheWarned;
     private uint loggedCrystal;
+    private int? lastPolicy;
 
     internal bool UsesCrystalMini(uint zone) => !OriginalMapsRequested && CrystalLayout(zone);
 
@@ -94,6 +83,19 @@ internal sealed unsafe partial class PvpCombatModule
         var now = Environment.TickCount64;
         if (disposed || now < nextAnchorSample || gameGui == null || client is not { IsLoggedIn: true }) return;
         nextAnchorSample = now + 1000;
+        var policy = MinimapLayerLink.Current;
+        if (lastPolicy != policy)
+        {
+            lastPolicy = policy;
+            loggedCrystal = 0;
+            log.Information("[地图层级] {Policy}", policy switch
+            {
+                3 => "跟随机灵 · 始终置顶",
+                4 => "跟随机灵 · 原版机制",
+                5 or 6 => "跟随机灵 · 始终置底",
+                _ => "机灵已卸载，跟随本地地图",
+            });
+        }
         if (client.TerritoryType == 0 || PvpMapSheet.Find(client.TerritoryType) is { IsCrystal: true }) return;
         loggedCrystal = 0;
         try
@@ -106,6 +108,10 @@ internal sealed unsafe partial class PvpCombatModule
                 disk.Radius, nav->DepthLayer, nav->DrawOrderIndex);
             if (!sample.Valid || sample.Order is 0 or ushort.MaxValue) return;
             LoadAnchor();
+            // AG may park _NaviMap at the very back or in front. Never save
+            // that temporary order as the standalone default after AG unloads.
+            if (policy != null && sample.Layer is 3 or >= 5)
+                sample = sample with { Layer = 4, Order = crystalAnchor is { Valid: true, Layer: 4 } ? crystalAnchor.Order : (ushort)0 };
             if (lastSample != sample) { lastSample = sample; return; }
             // Do not rewrite the cache for transient changes to other windows' draw order.
             if (crystalAnchor with { Order = sample.Order } == sample)
@@ -159,6 +165,7 @@ internal sealed unsafe partial class PvpCombatModule
         if (!(mini.Radius >= 8)) { pause = "主视口尺寸无效"; return false; }
         var (layer, order) = PvpCrystalAnchor.StandaloneLayer(crystalAnchor.Valid ? crystalAnchor.Layer : 5u, crystalAnchor.Order);
         layers.CaptureStandalone(stage, layer, order);
+        if (!layers.Ready) { pause = "等待界面图层就绪"; return false; }
         if (loggedCrystal != zone && UsesCrystalMini(zone) && !ShortcutKeys.Held(Preferences.Current.OriginalMapKey))
         {
             loggedCrystal = zone;

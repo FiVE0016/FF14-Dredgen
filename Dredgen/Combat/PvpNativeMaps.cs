@@ -26,7 +26,7 @@ internal sealed unsafe partial class PvpCombatModule
         return window != null && window->IsVisible;
     }
 
-    internal bool TryAreaMap(uint zone, out PvpNativeArea area, out bool areaOpen)
+    internal bool TryAreaMap(uint zone, PvpMiniLayers layers, out PvpNativeArea area, out bool areaOpen)
     {
         area = default;
         areaOpen = false;
@@ -49,7 +49,8 @@ internal sealed unsafe partial class PvpCombatModule
                 return false;
             }
             PublishMarkers(zone, window, area, view.Pos);
-            return !PvpNativeMaps.Covered(stage, &window->AtkUnitBase, area.Min - view.Pos, area.Max - view.Pos);
+            layers.CaptureArea(stage, &window->AtkUnitBase, view.Pos, view.Size);
+            return layers.Ready;
         }
         catch (Exception ex)
         {
@@ -75,7 +76,7 @@ internal sealed unsafe partial class PvpCombatModule
             PublishMini(zone, window);
             mini = mini with { Range = ReadNativeZoom(window, AgentMap.Instance(), zone) };
             layers.Capture(stage, window, view.Pos, view.Size);
-            return true;
+            return layers.Ready;
         }
         catch (Exception ex)
         {

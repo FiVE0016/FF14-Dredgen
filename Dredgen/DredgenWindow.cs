@@ -125,6 +125,10 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             }
         }
         else worldMap.ResetNativeVisibility();
+        // DrawNative normally handles the original-map override. Respect it
+        // during renderer recovery too, when the fallback HUD would otherwise appear.
+        if (native && !replacing && (combat.OriginalMapsRequested || ShortcutKeys.Held(cfg.OriginalMapKey)))
+            replacing = true;
         worldMap.FinishCrystalWheel();
         // Native rendering usually supplied this frame's sample. Continue tracking
         // the zoom when the player switches back to the original map.

@@ -76,6 +76,7 @@ internal sealed partial class PvpWorldMap
         var visible = ImGui.Begin("###Dredgen.MapSwitch", flags);
         try
         {
+            if (MinimapLayerLink.Current != null) ImGuiP.BringWindowToDisplayBack(ImGuiP.GetCurrentWindow());
             if (!visible) return false;
             var clicked = ImGui.InvisibleButton("##switch-map", new Vector2(side));
             var hover = ImGui.IsItemHovered();

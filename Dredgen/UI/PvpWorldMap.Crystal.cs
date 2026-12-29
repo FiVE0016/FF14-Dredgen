@@ -80,6 +80,7 @@ internal sealed partial class PvpWorldMap
         var visible = ImGui.Begin("###Dredgen.CrystalMini", flags);
         try
         {
+            if (MinimapLayerLink.Current != null) ImGuiP.BringWindowToDisplayBack(ImGuiP.GetCurrentWindow());
             if (!visible) return;
             var draw = ImGui.GetWindowDrawList();
             for (var i = 0; i < 2; ++i)

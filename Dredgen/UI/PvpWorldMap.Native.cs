@@ -9,7 +9,7 @@ internal sealed partial class PvpWorldMap
     private int sharedDrawTick = -1;
     private uint sharedDrawZone;
     private PvpMapFrame? sharedDrawFrame;
-    private readonly PvpMiniLayers miniLayers = new();
+    private readonly PvpMiniLayers miniLayers = new(), areaLayers = new();
     internal bool TacticalVisible { get; private set; }
     internal void ResetNativeVisibility()
     {
@@ -68,7 +68,7 @@ internal sealed partial class PvpWorldMap
         var blocked = ViewerBlocksMaps(sheet, viewer);
         if (blocked && !crystal) return true;
         var area = default(PvpNativeArea);
-        var large = !blocked && cfg.PvpMap.ReplaceMap && combat.TryAreaMap(zone, out area, out areaOpen);
+        var large = !blocked && cfg.PvpMap.ReplaceMap && combat.TryAreaMap(zone, areaLayers, out area, out areaOpen);
         var small = cfg.WantsTacticalMinimap && positioned;
         void Report(string areaResult, string miniResult)
         {
@@ -116,9 +116,13 @@ internal sealed partial class PvpWorldMap
             Report("绘制列表剩余容量不足", "绘制列表剩余容量不足");
             return SuppressRadar(false, false, cfg.WantsTacticalMinimap, crystal, pause != null);
         }
+        // The large overlay belongs to AreaMap. In particular, it must not
+        // cover a raised native minimap, even when that disk is not replaced.
+        if (large) large = areaLayers.Begin(draw, area.Min, area.Max, false);
         if (large)
         {
-            DrawArea(draw, combat, terrain, frame, area, cfg, unit);
+            try { DrawArea(draw, combat, terrain, frame, area, cfg, unit); }
+            finally { areaLayers.End(draw); }
             if (sheet.IsLargeBattle) combat.ReportFieldDraw(frame, false);
             if (loggedAreaZone != zone)
             {
@@ -151,7 +155,7 @@ internal sealed partial class PvpWorldMap
             }
         }
         Report("已绘制", drawn ? "已绘制" : miniLayers.SkipReason ?? "未通过裁剪");
-        return SuppressRadar(large, drawn, cfg.WantsTacticalMinimap, crystal, pause != null || miniLayers.FullyCovered);
+        return SuppressRadar(large, drawn, cfg.WantsTacticalMinimap, crystal, pause != null || miniLayers.Suppressed);
     }
 
     // Do not paint a foreground fallback over a deliberately hidden or fully

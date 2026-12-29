@@ -5,6 +5,13 @@ namespace LocalToolkit;
 
 internal static partial class MaintenancePanel
 {
+    private static readonly PvpMiniLayers radarLayers = new();
+
+    private readonly ref struct RadarClip(PvpMiniLayers? layers, ImDrawListPtr draw)
+    {
+        public void Dispose() => layers?.End(draw);
+    }
+
     private static uint RetreatContrast(uint tint) =>
         (tint & 255) * 299 + (tint >> 8 & 255) * 587 + (tint >> 16 & 255) * 114 >= 128000
             ? 0xFF181C09u : 0xFFFFFFFFu;
@@ -40,10 +47,28 @@ internal static partial class MaintenancePanel
         var movable = radar && !cfg.PvpRadarLocked;
         var percent = new Vector2(cfg.PvpRadarX, cfg.PvpRadarY);
         if (editing && movable) percent = new(radarXDraft ?? percent.X, radarYDraft ?? percent.Y);
-        var origin = movable ? DragRadar(combat.Preferences, layout, percent, height) :
+        // The CC fallback and the independent radar share the live minimap policy.
+        // Keep previews and standalone text alerts independent of the game HUD.
+        var layers = radar && !preview && combat.PvPMapZone != 0 && MinimapLayerLink.Current is 3 or 4 or 5 or 6
+            ? radarLayers : null;
+        if (layers != null && !layers.CaptureRadar()) return;
+        // Continue an existing drag even past the screen edge, but don't start a
+        // new one until the radar is known to have a drawable region this frame.
+        var moving = movable && radarDrag.HasValue && ImGui.GetFrameCount() - radarGrabFrame == 1;
+        var origin = moving ? DragRadar(combat.Preferences, layout, percent, height, layers) :
             layout.Origin(percent.X, percent.Y);
-        if (!RadarIntersectsViewport(origin, new(width, height))) return;
-        var draw = ImGui.GetForegroundDrawList(viewport);
+        var extent = new Vector2(width, height);
+        if (!RadarIntersectsViewport(origin, extent)) return;
+        var draw = layers == null ? ImGui.GetForegroundDrawList(viewport) : ImGui.GetBackgroundDrawList(viewport);
+        if (layers != null)
+        {
+            if ((draw.Flags & ImDrawListFlags.AllowVtxOffset) == 0 && draw.VtxCurrentIdx > 39000) return;
+            // The threat strip can sit above or below the drag rectangle.
+            var margin = new Vector2(em, strip ? line + em : em);
+            if (!layers.Begin(draw, origin - margin, origin + extent + margin)) return;
+        }
+        using var clip = new RadarClip(layers, draw);
+        if (movable && !moving) DragRadar(combat.Preferences, layout, percent, height, layers);
         var colors = editing && radarColorDraft != null ? radarColorDraft : cfg.PvpRadarColors;
         if (!(radar || watch || warning || retreat))
         {
@@ -158,7 +183,7 @@ internal static partial class MaintenancePanel
                 {
                     var bounds = new Vector2(radius);
                     PvpWorldMap.DrawThreatLinks(draw, combat, zone, contacts, center, scale, axes,
-                        center - bounds, center + bounds, em, colors, radius);
+                        center - bounds, center + bounds, em, colors, radius, layers);
                 }
                 // Crowds often overlap. Paint ordinary contacts first, then in-range enemies and threats.
                 for (var layer = 0; layer < 3; ++layer)

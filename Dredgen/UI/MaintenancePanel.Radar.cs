@@ -223,7 +223,8 @@ internal static partial class MaintenancePanel
         return local.X < viewport.Size.X && local.Y < viewport.Size.Y && local.X + size.X > 0 && local.Y + size.Y > 0;
     }
 
-    private static Vector2 DragRadar(ToolboxPreferences p, PvpRadarLayout layout, Vector2 percent, float height)
+    private static Vector2 DragRadar(ToolboxPreferences p, PvpRadarLayout layout, Vector2 percent, float height,
+        PvpMiniLayers? layers)
     {
         var frame = ImGui.GetFrameCount();
         if (frame - radarGrabFrame != 1) radarDrag = null;
@@ -231,7 +232,12 @@ internal static partial class MaintenancePanel
         var origin = layout.Origin(pos.X, pos.Y);
         var size = new Vector2(layout.Width, height);
         // A saved offscreen radar must not leave an invisible input window behind.
-        if (!radarDrag.HasValue && !RadarIntersectsViewport(origin, size)) return origin;
+        if (!radarDrag.HasValue)
+        {
+            if (!RadarIntersectsViewport(origin, size)) return origin;
+            var pointer = ImGui.GetMousePos();
+            if (layers != null && layers.Covered(pointer, pointer + Vector2.One)) return origin;
+        }
         ImGui.SetNextWindowViewport(ImGui.GetMainViewport().ID);
         ImGui.SetNextWindowPos(origin, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
@@ -241,10 +247,13 @@ internal static partial class MaintenancePanel
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoBackground |
             ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoDocking |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
+        if (layers != null) flags |= ImGuiWindowFlags.NoBringToFrontOnFocus;
         flags |= WindowMouse.Flags(p.Current.MouseClickThrough);
         var visible = ImGui.Begin("###LocalToolkit.Pvp.RadarDrag", flags);
         try
         {
+            // The hit window must stay behind plugin windows just like the background drawing.
+            if (layers != null) ImGuiP.BringWindowToDisplayBack(ImGuiP.GetCurrentWindow());
             if (visible) ImGui.InvisibleButton("##RadarDragArea", size);
             // Keep the current grab until release even when the entire map is clipped.
             var active = visible ? ImGui.IsItemActive() : radarDrag.HasValue && ImGui.IsMouseDown(ImGuiMouseButton.Left);

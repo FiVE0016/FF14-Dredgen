@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Dredgen</AssemblyName>
     <RootNamespace>LocalToolkit</RootNamespace>
-    <Version>1.0.0.65</Version>
-    <AssemblyVersion>1.0.0.65</AssemblyVersion>
-    <FileVersion>1.0.0.65</FileVersion>
+    <Version>1.0.0.66</Version>
+    <AssemblyVersion>1.0.0.66</AssemblyVersion>
+    <FileVersion>1.0.0.66</FileVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DefineConstants>$(DefineConstants);DREDGEN</DefineConstants>
@@ -23,6 +23,7 @@
     <None Include="Dredgen.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Audio/Destiny2.dpack" Condition="Exists('Audio/Destiny2.dpack')" Link="Destiny2.dpack" TargetPath="Destiny2.dpack" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="../FeatureSearch.cs;../PinyinOrder.cs" LinkBase="Shared" />
+    <Compile Include="../MinimapLayerLink.cs" Link="Shared/MinimapLayerLink.cs" />
     <Compile Include="../WindowMouse.cs" Link="Shared/WindowMouse.cs" />
     <Compile Include="../ShortcutKeys.cs" Link="Shared/ShortcutKeys.cs" />
     <Compile Include="../HotbarPalette.cs" Link="Shared/HotbarPalette.cs" />
