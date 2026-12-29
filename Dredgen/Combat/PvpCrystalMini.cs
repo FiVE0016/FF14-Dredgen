@@ -163,7 +163,7 @@ internal sealed unsafe partial class PvpCombatModule
         var view = ImGui.GetMainViewport();
         mini = crystalAnchor.Place(view.Pos, view.Size, ImGui.GetFontSize(), Preferences.Current.PvpMap.CrystalRange);
         if (!(mini.Radius >= 8)) { pause = "主视口尺寸无效"; return false; }
-        var (layer, order) = PvpCrystalAnchor.StandaloneLayer(crystalAnchor.Valid ? crystalAnchor.Layer : 5u, crystalAnchor.Order);
+        var (layer, order) = PvpCrystalAnchor.StandaloneLayer(crystalAnchor.Valid ? crystalAnchor.Layer : 4u, crystalAnchor.Order);
         layers.CaptureStandalone(stage, layer, order);
         if (!layers.Ready) { pause = "等待界面图层就绪"; return false; }
         if (loggedCrystal != zone && UsesCrystalMini(zone) && !ShortcutKeys.Held(Preferences.Current.OriginalMapKey))
@@ -171,7 +171,12 @@ internal sealed unsafe partial class PvpCombatModule
             loggedCrystal = zone;
             log.Information("[PvP] 水晶冲突独立小地图，区域 {Zone}，定位 {Anchor}，半径 {Pixels} 像素，视野 {Range} 米，层级 {Layer}，绘序 {Order}。",
                 zone, crystalAnchor.Valid ? "局外布局" : "右上备用", mini.Radius, mini.Range,
-                layer == PvpMiniLayers.BehindAll ? "始终置底" : layer.ToString(), order);
+                layer switch
+                {
+                    MinimapLayerLink.InFrontOfHud => "始终置顶",
+                    MinimapLayerLink.BehindAll => "始终置底",
+                    _ => layer.ToString(),
+                }, order);
         }
         return true;
     }

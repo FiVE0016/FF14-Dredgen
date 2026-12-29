@@ -34,12 +34,15 @@ internal sealed class PvpMiniLayers
     internal bool Suppressed => SkipReason != null;
     internal string? SkipReason { get; private set; }
 
-    // This sentinel is for clipping only. Never write it into an addon or
-    // the saved layout. Real layers still follow the current CN draw order.
+    // A forced mode works in both directions. When AreaMap owns the drawing,
+    // _NaviMap is the peer instead of the map being clipped.
     internal const uint BehindAll = MinimapLayerLink.BehindAll;
+    private const uint InFrontOfHud = MinimapLayerLink.InFrontOfHud;
     internal static bool Above(uint mapLayer, ushort mapOrder, uint layer, ushort order) =>
-        mapLayer == BehindAll || layer < mapLayer || layer == mapLayer && order is > 0 and < ushort.MaxValue &&
-        mapOrder is > 0 and < ushort.MaxValue && order > mapOrder;
+        mapLayer != InFrontOfHud && layer != BehindAll &&
+        (mapLayer == BehindAll || layer == InFrontOfHud || layer > mapLayer ||
+            layer == mapLayer && order is > 0 and < ushort.MaxValue &&
+            mapOrder is > 0 and < ushort.MaxValue && order > mapOrder);
 
     private void Reset()
     {
@@ -124,7 +127,9 @@ internal sealed class PvpMiniLayers
             {
                 var orderUnknown = depth == mapLayer &&
                     (order is 0 or ushort.MaxValue || mapOrder is 0 or ushort.MaxValue);
-                if (!orderUnknown || (!area && unit != manager->FocusedAddon &&
+                // When the relative order is missing, AreaMap wins the tie
+                // on both passes, including a hovered or focused minimap.
+                if (!orderUnknown || isMini || (!area && unit != manager->FocusedAddon &&
                     (stage->AtkCollisionManager == null || unit != stage->AtkCollisionManager->IntersectingAddon)))
                     continue;
             }
