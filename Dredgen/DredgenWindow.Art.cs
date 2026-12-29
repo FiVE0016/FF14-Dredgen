@@ -83,11 +83,17 @@ internal sealed partial class DredgenWindow
         finally { ImGui.PopStyleColor(3); }
     }
 
+    // Popup focus starts on the first card. Keep its navigation highlight,
+    // but never anchor that card's help to a pointer over another setting.
+    private static bool PointerOverItem() => ImGui.IsItemHovered() &&
+        ImGui.IsMouseHoveringRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+
     private static bool Tool(Glyph glyph, Vector2 center, float em, string hint, bool active = false)
     {
         var hit = Hit("##" + glyph, center - new Vector2(.87f * em), new Vector2(1.74f * em));
-        var hover = ImGui.IsItemHovered() || ImGui.IsItemFocused();
-        if (hover) ImGui.SetTooltip(hint);
+        var hovered = PointerOverItem();
+        var hover = hovered || ImGui.IsItemFocused();
+        if (hovered) ImGui.SetTooltip(hint);
         if (hover || active)
             ImGui.GetWindowDrawList().AddRectFilled(center - new Vector2(.83f * em), center + new Vector2(.83f * em),
                 Surface(active ? Skin.Pressed : Skin.Raised, 176), .21f * em);

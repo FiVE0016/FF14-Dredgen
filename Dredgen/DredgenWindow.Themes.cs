@@ -23,8 +23,9 @@ internal sealed partial class DredgenWindow
                 var chosen = i;
                 Save(c => c.InterfaceTheme = chosen);
             }
-            var hover = ImGui.IsItemHovered() || ImGui.IsItemFocused();
-            if (hover) ImGui.SetTooltip(style.Name + "  ·  " + style.Legend);
+            var hovered = PointerOverItem();
+            var hover = hovered || ImGui.IsItemFocused();
+            if (hovered) ImGui.SetTooltip(style.Name + "  ·  " + style.Legend);
             var edge = DredgenTheme.Ink(style.Accent);
             draw.AddRectFilled(start, end, DredgenTheme.Ink(style.Base), .2f * em);
             Pattern(i, start + new Vector2(2), end - new Vector2(2, 1.76f * em));
