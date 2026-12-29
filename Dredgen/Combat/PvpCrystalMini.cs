@@ -38,8 +38,10 @@ internal readonly record struct PvpCrystalAnchor(float X, float Y, float Width, 
         AppDomain.CurrentDomain.GetData("LocalToolkit.Minimap.Order.v1") switch
         {
             3 => (3u, 0),
-            5 => (5u, 0),
-            4 when layer is 3 or 5 => (4u, 0),
+            // The independent disk has no native order. Leave room for
+            // hotbars on layer 5 even when the native map isn't loaded.
+            5 or 6 => (6u, 0),
+            4 when layer is 3 or 5 or 6 => (4u, 0),
             _ => (layer, order),
         };
 
