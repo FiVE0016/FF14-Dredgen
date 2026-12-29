@@ -57,6 +57,27 @@ internal sealed unsafe partial class PvpCombatModule
             { WantsTacticalMinimap: true, PvpMap.CrystalIndependent: true } &&
         PvpMapSheet.Find(zone) is { IsCrystal: true };
 
+    // Screen geometry only. No inherited zoom, object pointers or marker data.
+    private Vector4? crystalAreaAnchor;
+    private Vector2 crystalAreaScreen;
+
+    internal Vector4? CrystalAreaAnchor(Vector2 screen)
+    {
+        if (crystalAreaScreen != screen) crystalAreaAnchor = null;
+        crystalAreaScreen = screen;
+        try
+        {
+            var map = gameGui.GetAddonByName<AddonAreaMap>("AreaMap", 1);
+            if (map != null && map->IsReady && map->RootNode != null &&
+                PvpNativeMaps.Bounds(map->RootNode, out var top, out var size, out _) &&
+                top.X >= 0 && top.Y >= 0 && top.X < screen.X * .5f && top.Y < screen.Y * .5f &&
+                size.X >= 200 && size.Y >= 200 && top.X + size.X <= screen.X && top.Y + size.Y <= screen.Y)
+                crystalAreaAnchor = new(top, size.X, size.Y);
+        }
+        catch (Exception ex) { NativeMapFailure(ex); }
+        return crystalAreaAnchor;
+    }
+
     private void LoadAnchor()
     {
         if (anchorLoaded) return;
@@ -98,6 +119,7 @@ internal sealed unsafe partial class PvpCombatModule
         }
         if (client.TerritoryType == 0 || PvpMapSheet.Find(client.TerritoryType) is { IsCrystal: true }) return;
         loggedCrystal = 0;
+        CrystalAreaAnchor(ImGui.GetMainViewport().Size);
         try
         {
             if (VisibleHudStage() == null) return;
@@ -164,7 +186,7 @@ internal sealed unsafe partial class PvpCombatModule
         mini = crystalAnchor.Place(view.Pos, view.Size, ImGui.GetFontSize(), Preferences.Current.PvpMap.CrystalRange);
         if (!(mini.Radius >= 8)) { pause = "主视口尺寸无效"; return false; }
         var (layer, order) = PvpCrystalAnchor.StandaloneLayer(crystalAnchor.Valid ? crystalAnchor.Layer : 4u, crystalAnchor.Order);
-        layers.CaptureStandalone(stage, layer, order);
+        CaptureMiniLayers(stage, layers, zone, mini, null, layer, order);
         if (!layers.Ready) { pause = "等待界面图层就绪"; return false; }
         if (loggedCrystal != zone && UsesCrystalMini(zone) && !ShortcutKeys.Held(Preferences.Current.OriginalMapKey))
         {

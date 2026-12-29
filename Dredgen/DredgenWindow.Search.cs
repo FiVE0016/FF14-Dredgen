@@ -40,6 +40,7 @@ internal sealed partial class DredgenWindow
         topic == ToolboxHelp.PvpHoldObjective ? "水晶冲突 站点 占点 占领区域" :
         topic == ToolboxHelp.PvpCooldownWatch ? "敌方CD 冷却时间" :
         topic == ToolboxHelp.PvpHighThreat ? "威胁目标" :
+        topic == ToolboxHelp.PvpPursueElixir ? "追击 喝药 全速 圣灵药 打断 冲刺 绕墙 位移 寻路" :
         topic == ToolboxHelp.PvpPrioritizeElixir ? "圣灵药优先 喝药" :
         topic == InputSettingsPage.Hotbar ? "拖动 拖拽 技能栏 快捷栏" :
         topic == InputSettingsPage.Keys ? "改键 自定义按键 ALT CTRL SHIFT" :

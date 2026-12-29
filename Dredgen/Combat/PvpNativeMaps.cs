@@ -75,7 +75,7 @@ internal sealed unsafe partial class PvpCombatModule
             }
             PublishMini(zone, window);
             mini = mini with { Range = ReadNativeZoom(window, AgentMap.Instance(), zone) };
-            layers.Capture(stage, window, view.Pos, view.Size);
+            CaptureMiniLayers(stage, layers, zone, mini, window);
             return layers.Ready;
         }
         catch (Exception ex)
@@ -83,6 +83,33 @@ internal sealed unsafe partial class PvpCombatModule
             NativeMapFailure(ex);
             return false;
         }
+    }
+
+    private long nextMaskSample;
+    private uint maskZone;
+    private string? lastMaskSample;
+
+    private void CaptureMiniLayers(AtkStage* stage, PvpMiniLayers layers, uint zone, PvpNativeMini mini,
+        AddonNaviMap* window, uint layer = 0, ushort order = 0)
+    {
+        var now = Environment.TickCount64;
+        var options = Preferences.Current.PvpMap;
+        var inspect = options.FieldDiagnostics && (zone != maskZone || now >= nextMaskSample);
+        if (inspect) layers.SampleNextCapture(mini, options.SquareMinimap);
+        if (window == null) layers.CaptureStandalone(stage, layer, order);
+        else
+        {
+            var view = ImGui.GetMainViewport();
+            layers.Capture(stage, window, view.Pos, view.Size);
+        }
+        if (!inspect) return;
+        nextMaskSample = now + 5000;
+        var summary = layers.OverlapSample;
+        if (zone != maskZone || summary != lastMaskSample)
+            log.Information("[小地图遮挡] 区域 {Zone}，半径 {Radius:0} 像素，覆盖控件相对中心范围（最多六处）{Masks}。",
+                zone, mini.Radius, summary ?? "无");
+        maskZone = zone;
+        lastMaskSample = summary;
     }
 
     // The big map needs the minimap footprint even when it covers the minimap,

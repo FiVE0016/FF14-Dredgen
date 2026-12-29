@@ -14,6 +14,19 @@ internal sealed class PvpMiniLayers
     private List<Vector4> visible = new(16), next = new(16);
     private int start, zoomMasks;
     private Vector4 northLock;
+    private PvpNativeMini sample;
+    private bool sampleSquare;
+    private int sampled;
+    internal string? OverlapSample { get; private set; }
+
+    internal void SampleNextCapture(PvpNativeMini mini, bool square)
+    {
+        sample = mini;
+        sampleSquare = square;
+        sampled = 0;
+        OverlapSample = null;
+    }
+
     internal int MaskCount => masks.Count;
     internal Vector4 ZoomGap { get; private set; }
     internal bool Covered(Vector2 min, Vector2 max) => Intersects(min, max, 0);
@@ -135,33 +148,65 @@ internal sealed class PvpMiniLayers
             }
             var root = unit->RootNode;
             if (root == null || !PvpNativeMaps.Visible(root)) continue;
-            var hotbar = HotbarSlots(unit->Name);
-            if (hotbar != 0)
-            {
-                CaptureIcons((AddonActionBarBase*)unit, hotbar, origin);
-                continue;
-            }
-
-            var window = unit->WindowNode;
-            var compact = mapLayer == BehindAll && CompactHud(unit->Name);
-            if (window != null || area || isMini || compact)
-            {
-                var body = window == null ? root : &window->AtkResNode;
-                if (!PvpNativeMaps.Visible(body)) continue;
-                if (Bounds(body, out var pos, out var span) &&
-                    (!(compact || unit->Name.StartsWith("ChatLog"u8)) || !Canvas(span, size)))
-                {
-                    Cover(origin + pos, origin + pos + span);
-                    continue;
-                }
-            }
-            // Windowless HUDs and chat can have a screen-sized transparent
-            // canvas. Only reserve their visible artwork, never hit rectangles.
-            if (mapLayer != BehindAll || unit->Name.StartsWith("NamePlate"u8)) continue;
-            var budget = 512;
-            CaptureArtwork(root, origin, size, 0, ref budget);
+            var first = masks.Count;
+            CaptureUnit(unit, area || isMini, mapLayer == BehindAll, origin, size);
+            if (sample.Radius > 0 && masks.Count > first && sampled < 6)
+                SampleMasks(unit->Name, first);
         }
+        sample = default;
         Ready = true;
+    }
+
+    private unsafe void CaptureUnit(AtkUnitBase* unit, bool peerMap, bool bottom, Vector2 origin, Vector2 size)
+    {
+        var hotbar = HotbarSlots(unit->Name);
+        if (hotbar != 0)
+        {
+            CaptureIcons((AddonActionBarBase*)unit, hotbar, origin);
+            return;
+        }
+        var window = unit->WindowNode;
+        // A HUD's root can span the whole row of slots, including the empty
+        // space between the minimap and the first painted command icon.
+        // Only actual windows and the other native map own a solid body.
+        if (peerMap || window != null && !(bottom && CompactHud(unit->Name)))
+        {
+            var body = window == null ? unit->RootNode : &window->AtkResNode;
+            if (!PvpNativeMaps.Visible(body) || !Bounds(body, out var pos, out var span)) return;
+            if (!unit->Name.StartsWith("ChatLog"u8) || !Canvas(span, size))
+            {
+                if (unit->Name.StartsWith("ActionDetail\0"u8) || unit->Name.StartsWith("ItemDetail\0"u8))
+                    CoverDetail(origin + pos, span, body);
+                else Cover(origin + pos, origin + pos + span);
+                return;
+            }
+        }
+        // Windowless HUDs and chat can have a screen-sized transparent
+        // canvas. Only reserve their visible artwork, never hit rectangles.
+        if (!bottom || unit->Name.StartsWith("NamePlate"u8)) return;
+        var budget = 512;
+        CaptureArtwork(unit->RootNode, origin, size, 0, ref budget, unit->Name.StartsWith("_MainCommand\0"u8));
+    }
+
+    // Sample the actual disk, excluding the empty corners of its bounding box.
+    // Record addon keys and relative geometry only, never UI text or player data.
+    private void SampleMasks(ReadOnlySpan<byte> name, int first)
+    {
+        var len = name.IndexOf((byte)0);
+        if (len >= 0) name = name[..len];
+        for (var i = first; i < masks.Count && sampled < 6; i++)
+        {
+            var r = masks[i];
+            var min = new Vector2(r.X, r.Y) - sample.Center;
+            var max = new Vector2(r.Z, r.W) - sample.Center;
+            var nearest = Vector2.Clamp(Vector2.Zero, min, max);
+            if (!PvpWorldMap.InMiniView(nearest, sample.Radius, sampleSquare)) continue;
+            var key = name.Length is > 0 and <= 32 &&
+                !name.ContainsAnyExcept("_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"u8)
+                    ? System.Text.Encoding.ASCII.GetString(name) : "HUD";
+            OverlapSample += $"{key}({min.X:0},{min.Y:0}~{max.X:0},{max.Y:0}) ";
+            sampled++;
+        }
     }
 
     private static bool Canvas(Vector2 span, Vector2 size) => span.X >= size.X * .75f && span.Y >= size.Y * .65f;
@@ -171,30 +216,109 @@ internal sealed class PvpMiniLayers
     // all four corners when locating an overlapping HUD element.
     private static unsafe bool Bounds(AtkResNode* node, out Vector2 pos, out Vector2 span)
     {
+        // While measuring an empty tooltip the game can expose a negative
+        // extent in the unsigned ULD field (e.g. -46 as 65490). It is not a
+        // screen-wide panel. Reject it before any transform or clipping.
+        if (node->Width > short.MaxValue || node->Height > short.MaxValue)
+        {
+            pos = span = default;
+            return false;
+        }
         var m = node->Transform;
         var x = new Vector2(m.M11, m.M12) * node->Width;
         var y = new Vector2(m.M21, m.M22) * node->Height;
         pos = new Vector2(node->ScreenX, node->ScreenY) + Vector2.Min(x, Vector2.Zero) + Vector2.Min(y, Vector2.Zero);
         span = Vector2.Abs(x) + Vector2.Abs(y);
-        return span.X > 0 && span.Y > 0 && float.IsFinite((pos + span).LengthSquared());
+        return span.X is > 0 and <= short.MaxValue && span.Y is > 0 and <= short.MaxValue &&
+            float.IsFinite((pos + span).LengthSquared());
     }
 
-    private unsafe void CaptureArtwork(AtkResNode* node, Vector2 origin, Vector2 size, int depth, ref int budget)
+    private unsafe void CoverDetail(Vector2 pos, Vector2 span, AtkResNode* node)
+    {
+        // The WindowF frame used by ActionDetail/ItemDetail has a five-unit
+        // transparent shadow on each edge. Follow the unit's actual HUD scale.
+        if (node->Width <= 10 || node->Height <= 10) return;
+        var scale = span / new Vector2(node->Width, node->Height);
+        var min = pos + 5 * scale;
+        var max = pos + span - 5 * scale;
+        var x = new Vector2(2 * scale.X, 0);
+        var y = new Vector2(0, 2 * scale.Y);
+        if (node->Width <= 14 || node->Height <= 14) { Cover(min, max); return; }
+        Cover(min + x, new(max.X - x.X, min.Y + y.Y));
+        Cover(min + y, max - y);
+        Cover(new(min.X + x.X, max.Y - y.Y), max - x);
+    }
+
+    private static unsafe bool HasPart(AtkUldPartsList* parts, uint index) =>
+        parts != null && parts->Parts != null && index < parts->PartCount && parts->Parts[index].UldAsset != null;
+
+    private static unsafe bool Painted(AtkResNode* node)
+    {
+        switch (node->Type)
+        {
+            case NodeType.Image:
+                var image = (AtkImageNode*)node;
+                return HasPart(image->PartsList, image->PartId);
+            case NodeType.NineGrid:
+                var grid = (AtkNineGridNode*)node;
+                return HasPart(grid->PartsList, grid->PartId);
+            case NodeType.Text:
+                var text = (AtkTextNode*)node;
+                return text->TextColor.A != 0 && !text->NodeText.IsEmpty && text->NodeText.StringPtr.Value != null &&
+                    text->NodeText.Length is > 0 and <= 65535;
+            case NodeType.Counter:
+                var counter = (AtkCounterNode*)node;
+                return counter->NodeText.Length is > 0 and <= 65535 && HasPart(counter->PartsList, counter->PartId);
+            default:
+                return false;
+        }
+    }
+
+    private unsafe void CaptureArtwork(AtkResNode* node, Vector2 origin, Vector2 size, int depth, ref int budget,
+        bool mainCommands)
     {
         if (--budget < 0 || depth >= 16 || !PvpNativeMaps.Visible(node)) return;
-        if ((node->Type is NodeType.Image or NodeType.Text or NodeType.NineGrid or NodeType.Counter ||
-            (ushort)node->Type >= 1000) && Bounds(node, out var pos, out var span) && !Canvas(span, size))
+        if (Painted(node) && Bounds(node, out var pos, out var span) && !Canvas(span, size))
         {
             if (pos.X < size.X && pos.Y < size.Y && pos.X + span.X > 0 && pos.Y + span.Y > 0)
-                Cover(origin + pos, origin + pos + span);
-            if ((ushort)node->Type >= 1000) return;
+            {
+                if (mainCommands && node->Type == NodeType.Image && node->Width == 32 && node->Height == 32 &&
+                    MathF.Abs(span.X - span.Y) < 1)
+                    CoverCommand(origin + pos, span);
+                else Cover(origin + pos, origin + pos + span);
+            }
         }
+        // Component bounds are layout/hit rectangles too. Some expose their
+        // content through the ordinary child chain, others own a separate ULD.
         var first = node->ChildNode;
-        if (first == null || first->ParentNode != node) return;
+        if (first == null || first->ParentNode != node)
+        {
+            if ((ushort)node->Type < 1000) return;
+            var owner = (AtkComponentNode*)node;
+            var component = owner->Component;
+            if (component == null || component->OwnerNode != owner) return;
+            var content = component->UldManager.RootNode;
+            if (content != null && content != node && (content->ParentNode == null || content->ParentNode == node))
+                CaptureArtwork(content, origin, size, depth + 1, ref budget, mainCommands);
+            return;
+        }
         for (var child = first; child != null && budget > 0 && child->ParentNode == node; child = child->PrevSiblingNode)
-            CaptureArtwork(child, origin, size, depth + 1, ref budget);
+            CaptureArtwork(child, origin, size, depth + 1, ref budget, mainCommands);
         for (var child = first->NextSiblingNode; child != null && budget > 0 && child->ParentNode == node; child = child->NextSiblingNode)
-            CaptureArtwork(child, origin, size, depth + 1, ref budget);
+            CaptureArtwork(child, origin, size, depth + 1, ref budget, mainCommands);
+    }
+
+    private void CoverCommand(Vector2 pos, Vector2 span)
+    {
+        // CN MainCommand.uld uses round 32px icons (including the high-res
+        // atlas). A square scissor exposes the old map through their corners.
+        // Use a few shared horizontal bands to bound the number of scissors.
+        ReadOnlySpan<int> edges = [1, 4, 10, 22, 28, 31];
+        ReadOnlySpan<int> inset = [7, 2, 1, 2, 7];
+        var scale = span / 32;
+        for (var i = 0; i < inset.Length; i++)
+            Cover(pos + new Vector2(inset[i], edges[i]) * scale,
+                pos + new Vector2(32 - inset[i], edges[i + 1]) * scale);
     }
 
     private static bool CompactHud(ReadOnlySpan<byte> name) =>

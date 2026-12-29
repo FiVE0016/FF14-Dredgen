@@ -6,6 +6,29 @@ internal static class SelectedTargetTests
     internal static void Run(Action<bool, string> check)
     {
         const ulong selected = 0x1_0000_0042;
+        check(PreferDrinker(3, 15, false, selected, 0, 0, 0, false) &&
+            !PreferDrinker(4, 3, true, selected, 3, 3, 15, false) &&
+            PreferDrinker(3, 15, false, selected, 3, 4, 3, true),
+            "keep a tracked drinker behind cover even if another drinker steps closer");
+        check(PreferDrinker(selected, 19, false, selected, 3, 3, 5, true) &&
+            !PreferDrinker(3, 5, true, selected, 3, selected, 19, false) &&
+            PreferDrinker(7, 12, true, 0, 0, 3, 9, false) && PreferDrinker(2, 9, true, 0, 0, 7, 12, true),
+            "explicitly selected drinker first, then current pursuit, sight and distance");
+        check(!PreferDrinker(0, 5, true, 0, 0, 0, 0, false) &&
+            !PreferDrinker(1, float.NaN, true, 1, 1, 0, 0, false) &&
+            !PreferDrinker(1, 41, true, 1, 1, 0, 0, false), "ignore invalid and distant casts");
+        var settings = LocalToolkit.PvpDashSettings.Default;
+        check(!PursuitEmergency(false, false, true, 100, settings) &&
+            PursuitEmergency(true, false, false, 90, settings) &&
+            PursuitEmergency(false, true, false, settings.DangerHp, settings),
+            "a full-health focus count cannot steal pursuit for a retreat, genuine emergencies can");
+        check(PursuitCanMove(false, true, 7, 3.5f, false, false) &&
+            PursuitCanMove(true, false, 15, 3.35f, false, false) &&
+            !PursuitCanMove(true, true, 3, 3, false, false) &&
+            !PursuitCanMove(false, false, 15, .2f, false, false) &&
+            !PursuitCanMove(false, false, 15, 1, false, true) &&
+            !PursuitCanMove(true, false, 15, 1, true, false),
+            "approach outside reach or behind cover, hold on arrival, imminent completion, objective or bind");
         check(Preferred(true, selected, selected) && !Preferred(false, selected, selected),
             "selection requires explicit priority");
         check(!Preferred(true, selected, 0x42) && !Preferred(true, 0, 0) &&

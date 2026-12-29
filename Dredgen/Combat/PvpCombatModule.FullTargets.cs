@@ -186,6 +186,7 @@ internal sealed unsafe partial class PvpCombatModule
         if (id == PvpMachinistPolicy.Analysis)
             return TryMachinistAnalysis(manager, f, self);
         var elixirOnly = pass == AttackPass.Elixir;
+        var pursuitTarget = elixirOnly ? f.Pursuit?.GameObjectId ?? 0 : 0;
         if (pass == AttackPass.Selected)
         {
             if (f.SelectedEnemy == null || f.SelectedEnemy.GameObjectId != f.Visible) return false;
@@ -244,12 +245,12 @@ internal sealed unsafe partial class PvpCombatModule
             // Probe without turning until the resolved action is actually usable.
             enemy = Choose(f.Player, row, f.Visible, true, probe: true, opening: true,
                 skipGuard: !limit && !PvpMitigation.BypassesGuard(id), frontlinePull: pull, fullAttack: true,
-                only: danceOn?.GameObjectId ?? (markOn != 0 ? markOn : selectedOnly || pullTarget != null ? f.Visible : buildOn != 0 ? buildOn : executeOn),
+                only: pursuitTarget != 0 ? pursuitTarget : danceOn?.GameObjectId ?? (markOn != 0 ? markOn : selectedOnly || pullTarget != null ? f.Visible : buildOn != 0 ? buildOn : executeOn),
                 limitField: limit ? f : null,
                 elixirOnly: elixirOnly);
             if (enemy == null && danceOn == null && markOn == 0 && executeOn == 0 && buildOn == 0 && !pull && !limit && !PvpMitigation.BypassesGuard(id) && !row.AffectsPosition)
                 enemy = Choose(f.Player, row, f.Visible, true, probe: true, opening: true, fullAttack: true,
-                    only: selectedOnly ? f.Visible : 0,
+                    only: selectedOnly ? f.Visible : pursuitTarget,
                     elixirOnly: elixirOnly);
             if (enemy == null) return false;
         }
@@ -368,6 +369,7 @@ internal sealed unsafe partial class PvpCombatModule
                 SeductionBudget(f.Player, danceOn, Environment.TickCount64),
                 Preferences.Current.PvpImpactPrediction ? impactTiming.Typical(id) : 0)) return false;
         var support = !row.CanTargetHostile && !useContact && danceOn == null;
+        if (pursuitTarget != 0 && (target != pursuitTarget || !DrinkingElixir(enemy))) return false;
         if (!SendFull(manager, f, new(id, target, enemy?.GameObjectId ?? 0, SupportOnly: support))) return false;
         if (before != submitted)
         {

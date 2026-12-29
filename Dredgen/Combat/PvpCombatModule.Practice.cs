@@ -60,7 +60,7 @@ internal sealed unsafe partial class PvpCombatModule
 
     // A small native combo for users who disable the full plan. The expanded
     // controller still owns survival before entry. No virtual key is queried.
-    private void BasicRotation(ActionManager* manager, IPlayerCharacter player, ulong visible, long now)
+    private void BasicRotation(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, ulong drinker = 0)
     {
         var job = player.ClassJob.RowId;
         var step = job == PvpWarriorPolicy.Job ? WarriorAttack(manager, player) :
@@ -75,8 +75,9 @@ internal sealed unsafe partial class PvpCombatModule
             !(UseCastSafety && OffensiveCast(row) ? CastReady(row, now) :
                 PvpWhiteMagePolicy.HardCast(id) ? WhiteMageCastReady(id, now) :
                 job == PvpSagePolicy.Job ? SageStationary(now) : SummonerStationary()) ||
-            Choose(player, row, visible, true) is not { } enemy)
+            Choose(player, row, visible, true, only: drinker, elixirOnly: drinker != 0) is not { } enemy)
         {
+            if (drinker != 0) return;
             if (!waitingForTurn && TryBasicAdvance(manager, player, visible, now)) return;
             if (TrySprint(manager, player, now)) return;
             state = "基础连击等待技能、目标或站定。";

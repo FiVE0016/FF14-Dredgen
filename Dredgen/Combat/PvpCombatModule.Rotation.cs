@@ -93,6 +93,7 @@ internal sealed unsafe partial class PvpCombatModule
         var now = Environment.TickCount64;
         try
         {
+            CheckElixirPursuit(now);
             RefreshRide(now);
             SampleWhiteMage(now);
             SampleCastSafety(now);
@@ -286,7 +287,7 @@ internal sealed unsafe partial class PvpCombatModule
             if (fast && nextTick == now + PvpCadence.NormalMs && condition[ConditionFlag.InCombat])
                 cadence.WatchGcd(now, GcdRemaining(manager));
         }
-        catch (Exception ex) { ClearWrath(); Report(ex); }
+        catch (Exception ex) { EndElixirPursuit(); ClearWrath(); Report(ex); }
         finally
         {
             if (previewing) state = ComboHint;
@@ -589,7 +590,15 @@ internal sealed unsafe partial class PvpCombatModule
             if (!PvpAbilityPolicy.Incapacitated(self) && TryExecutionDefense(manager, player, now, self, default)) return;
         }
         if (warning.Source != 0 && TrySurvival(manager, player, now, warning, !combat)) return;
-        if (warning.Source == 0 && RotationEnabled && TryElixir(manager, player, now)) return;
+        Field? observed = null;
+        if (CanTrackElixir && PvpTargetPolicy.BasicAttack(player.ClassJob.RowId) != 0)
+        {
+            var field = ScanField(manager, player, visible, now, combat, pursue: true);
+            observed = field;
+            TrackElixir(field);
+        }
+        else EndElixirPursuit();
+        if (warning.Source == 0 && pursuitId == 0 && RotationEnabled && TryElixir(manager, player, now)) return;
         if (combat && warning.Source == 0 && TrySurvival(manager, player, now)) return;
         if ((AllSkills || player.ClassJob.RowId == War.Job) && warriorTiming.YieldAttack(now))
         {
@@ -603,11 +612,12 @@ internal sealed unsafe partial class PvpCombatModule
             state = warriorTiming.ScreamPending(now) ? "等待怒号回血与禁防效果。" : "等待战士技能回执。";
             return;
         }
+        if (observed is { Pursuit: not null } active && TryElixirPursuit(manager, active)) return;
         if (combat && player.ClassJob.RowId == PvpDancerPolicy.Job && TryDancerFollow(manager, player, visible, now)) return;
         if (!previewing && combat && TryDefensiveDash(manager, player, visible, now)) return;
         if (combat && AutomaticOffense && HoldForFocus(manager, player, now)) return;
         if (Preferences.Current.PvpAllSkills)
-            FullRotation(manager, player, visible, now, combat);
+            FullRotation(manager, player, visible, now, combat, observed);
         else
             BasicRotation(manager, player, visible, now);
     }

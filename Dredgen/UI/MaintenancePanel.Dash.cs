@@ -173,7 +173,7 @@ internal static partial class MaintenancePanel
                 CombatNote("开启后，卫护和轻身步法优先撤离。没有更安全的队友就不跳。卫护会避开已知被敌人锁定的队友，仍有替人承伤的风险。");
                 Toggle("向前位移", settings.Forward, static (s, v) => s with { Forward = v });
                 Toggle("向后位移", settings.Backward, static (s, v) => s with { Backward = v });
-                CombatNote("回避跳跃只用于撤离。后跃射击和移转还需有可攻击的敌人，且后方落点更安全。");
+                CombatNote("回避跳跃可撤离，也可在全速追击喝药者时转身接近。后跃射击和移转还需有可攻击的敌人，且后方落点更安全。");
                 Toggle("地面指定", settings.Ground, static (s, v) => s with { Ground = v });
                 Toggle("返回原位", settings.Return, static (s, v) => s with { Return = v });
                 ImGui.Spacing();

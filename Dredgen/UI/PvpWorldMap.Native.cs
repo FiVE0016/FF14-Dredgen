@@ -87,7 +87,7 @@ internal sealed partial class PvpWorldMap
         }
         // A first request after a long pause can deliberately return no snapshot.
         // Share that result too so a second request cannot resurrect stale actors.
-        if (sheet.IsLargeBattle)
+        if (sheet.IsLargeBattle || sheet.IsCrystal)
         {
             sharedDrawTick = ImGui.GetFrameCount();
             sharedDrawZone = zone;
@@ -103,7 +103,7 @@ internal sealed partial class PvpWorldMap
         }
 
         combat.UpdateLens(frame, mini.Range);
-        if (sheet.IsLargeBattle) sharedDrawFrame = frame;
+        if (sheet.IsLargeBattle || sheet.IsCrystal) sharedDrawFrame = frame;
         var viewport = ImGui.GetMainViewport();
         var draw = ImGui.GetBackgroundDrawList(viewport);
         var unit = ImGui.GetFontSize();
@@ -148,6 +148,13 @@ internal sealed partial class PvpWorldMap
                 DrawMiniLabels(draw, frame, cfg, mini, view, unit, viewport.WorkPos, viewport.WorkSize, miniLayers, combat);
             if (drawn && crystal && !large)
                 DrawCrystalControls(combat.Preferences, mini, unit, viewport.Pos, viewport.Size);
+            if (sheet.IsCrystal && !blocked && !areaOpen && !large)
+            {
+                if (drawn) CrystalAreaInput(zone, cfg, mini);
+                if (crystalAreaOpen && crystalAreaZone == zone)
+                    DrawCrystalArea(combat, cfg, sheet, terrain, frame, unit);
+            }
+            else if (areaOpen || large) CrystalAreaZone(0);
             if (drawn && loggedMiniZone != zone)
             {
                 combat.ReportMapDraw(zone, false);

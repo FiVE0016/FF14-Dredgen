@@ -116,11 +116,14 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
 
     internal void Draw()
     {
+        combat.CaptureElixirTyping(ImGui.GetIO().WantTextInput);
         combat.DrawRadarFilePicker();
         var cfg = preferences.Current;
         if (cfg.WantsTacticalMinimap && cfg.PvpMap.CrystalIndependent)
             combat.SampleCrystalAnchor();
         var native = (cfg.PvpMap.ReplaceMap || cfg.WantsTacticalMinimap) && combat.PvPMapZone != 0;
+        worldMap.CrystalAreaZone(native && cfg.WantsTacticalMinimap && !combat.OriginalMapsRequested
+            ? combat.PvPMapZone : 0);
         var replacing = false;
         if (native && Environment.TickCount64 >= nextNativeDraw)
         {

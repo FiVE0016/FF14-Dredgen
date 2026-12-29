@@ -34,13 +34,23 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpPrioritizeElixir = new(
         "优先攻击正在使用军用圣灵药的敌人",
-        "默认开启。全职业优先打击正在使用军用圣灵药的敌人，仅次于可攻击的手选敌人。",
+        "默认开启。全职业优先打击正在使用军用圣灵药的敌人，通常仅次于可攻击的手选敌人。",
         [
             "开启「手动目标优先」且手选敌人可攻击时，先打手选目标。其余情况下，正在读条的敌人排在斩杀和集火之前。多人同时使用时，再按原有规则选敌。",
             "读条结束或取消后立即按原规则选择。距离、视线、防御、无敌及职业技能条件依然有效。伤害可能在读条结束后才结算。",
-            "适用于自动循环、一键连招和已开启的按键选敌。保留目标栏、明确指定的宏和临时目标。智能位移仍遵守手选限制和骑士卫护距离。",
+            "适用于自动循环、一键连招和已开启的按键选敌。保留目标栏、明确指定的宏和临时目标。开启全速追击时，自动循环可临时优先打断喝药者。",
         ],
         Scope: "不改变对队友的支援、自身使用圣灵药的条件，也不会自动开启循环。");
+
+    internal static readonly HelpTopic PvpPursueElixir = new(
+        "全速追击喝药敌人",
+        "默认开启。自动循环发现附近敌人使用军用圣灵药时，优先用最快能命中的攻击打断。需要同时开启圣灵药优先。",
+        [
+            "暂时看不见也会继续追同一人。接近时优先使用能拉近距离的位移，保留站点和危急保命判断。位移与冲刺各自遵循开关。",
+            "可选装 Navex、vnavmesh 或 MappingTheRealm 进行短途地面追击。没有可用路线时仍可手动跑动，技能照常判断。按 WASD 时让出跑动方向。",
+            "读条取消或结束会停止本次追击。不会切换目标栏，也不会保证每次都能及时打断。",
+        ],
+        Scope: "仅自动循环。关闭后恢复通常的手选与圣灵药优先顺序。");
 
     internal static readonly HelpTopic PvpPreferSelected = new(
         "手动目标优先（敌人和队友）",
@@ -919,7 +929,7 @@ internal static partial class ToolboxHelp
                 PvpSummonerLimit, PvpSummonerComet, PvpPaladinLimit, PvpWarriorLimit, PvpWarriorFrontlinePull,
                 WrathPvpMonkFix, PvpStartEnabled, PvpAutoAbilities, PvpAutoRole,
             ]),
-            ("选敌与集火", [PvpTargeting, PvpPreferSelected, PvpPrioritizeElixir, PvpFocusFire, BossPvpTarget, PvpSnowBlessing, PvpWhileSheathed, PvpPractice]),
+            ("选敌与集火", [PvpTargeting, PvpPreferSelected, PvpPrioritizeElixir, PvpPursueElixir, PvpFocusFire, BossPvpTarget, PvpSnowBlessing, PvpWhileSheathed, PvpPractice]),
             ("生存与移动",
             [
                 PvpAutoPurify, PvpAutoGuard, PvpGuardThreshold, PvpBurstGuard, PvpAutoRecuperate, PvpHealThreshold,

@@ -864,6 +864,9 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     public void Dispose()
     {
         disposed = true;
+        EndElixirPursuit();
+        VnavNavigation.ClearCache();
+        NavexNavigation.ClearCache();
         FinishReview("插件卸载或重载，分段保存");
         ReleaseField();
         ResetAwareness();

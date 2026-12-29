@@ -265,7 +265,7 @@ internal sealed unsafe partial class PvpCombatModule
                     id, purpose, Health(player), focused, retreat, accepted, before, manager->LastUsedActionSequence);
             nextTick = now + 200;
             retryFull[id] = now + 1500;
-            var victim = spec.Kind == Kind.Backstep ? target : 0;
+            var victim = spec.EnemyTargeted ? target : 0;
             if (RecordAttempt(manager, id, now, before, accepted, victim, at, row.TargetArea, aim))
             {
                 if (PvpManualGuardPolicy.Sent(accepted, before, manager->LastUsedActionSequence))

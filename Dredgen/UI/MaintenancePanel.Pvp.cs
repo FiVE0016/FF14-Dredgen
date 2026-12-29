@@ -31,7 +31,7 @@ internal static partial class MaintenancePanel
     private static long pvpComboCopiedUntil;
     private static readonly PvpControlMode[] ControlModes = Enum.GetValues<PvpControlMode>();
     private static string? pvpSaveError, pvpAllSkillsError, pvpStartError;
-    private static string? pvpTargetingError, pvpPreferSelectedError, pvpPracticeError, pvpPrioritizeElixirError;
+    private static string? pvpTargetingError, pvpPreferSelectedError, pvpPracticeError, pvpPrioritizeElixirError, pvpPursueElixirError;
     private static string? pvpFocusFireError, pvpBurstGuardError;
     private static string? pvpSpiteDefenseError, pvpNinjaDefenseError, pvpNinjaPrehealError;
     private static string? pvpSheathedError, pvpMachinistError, pvpSprintError, pvpElixirError;
@@ -71,7 +71,7 @@ internal static partial class MaintenancePanel
             _ when topic == ToolboxHelp.PvpStats || topic == MemoryHelpTopics.Diagnostics ||
                    ToolboxHelp.ReportDetails.Contains(topic) => PvpPage.Stats,
             _ when topic == ToolboxHelp.BossPvpTarget || topic == ToolboxHelp.PvpSnowBlessing || topic == ToolboxHelp.PvpTargeting || topic == ToolboxHelp.PvpPreferSelected ||
-                   topic == ToolboxHelp.PvpPrioritizeElixir || topic == ToolboxHelp.PvpFocusFire || topic == ToolboxHelp.PvpWhileSheathed ||
+                   topic == ToolboxHelp.PvpPrioritizeElixir || topic == ToolboxHelp.PvpPursueElixir || topic == ToolboxHelp.PvpFocusFire || topic == ToolboxHelp.PvpWhileSheathed ||
                    topic == ToolboxHelp.PvpPractice => PvpPage.Targets,
             _ when topic == ToolboxHelp.PvpAutoPurify || topic == ToolboxHelp.PvpAutoGuard ||
                    topic == ToolboxHelp.PvpGuardThreshold || topic == ToolboxHelp.PvpBurstGuard ||
@@ -596,11 +596,14 @@ internal static partial class MaintenancePanel
         DrawCombatOption(preferences, null, ToolboxHelp.PvpPrioritizeElixir,
             "优先攻击正在使用军用圣灵药的敌人", static c => c.PvpPrioritizeElixir,
             static (c, value) => c.PvpPrioritizeElixir = value, ref pvpPrioritizeElixirError);
+        DrawCombatOption(preferences, null, ToolboxHelp.PvpPursueElixir,
+            "全速追击喝药敌人", static c => c.PvpPursueElixir,
+            static (c, value) => c.PvpPursueElixir = value, ref pvpPursueElixirError);
         DrawPvpFocus(preferences);
         ImGui.Spacing();
         CombatSection("手动目标与集火");
         CombatNote("攻击选敌按已开启的规则依次考虑手选敌人、圣灵药读条和队友集火。选中队友时仍可优先给他增益、护盾和治疗。");
-        CombatNote("普通技能无法对当前目标使用时按原规则选择，保留目标栏。智能位移单独设置，有手选目标时不换人。");
+        CombatNote("全速追击需开启上方的圣灵药优先和自动循环。追击时临时优先打断喝药者，目标栏保持不变。");
     }
 
     private static void DrawPvpTargetScope(PvpCombatModule combat)

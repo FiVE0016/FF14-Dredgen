@@ -71,14 +71,14 @@ internal sealed unsafe partial class PvpCombatModule
         int Enemies, int Hurt, bool FullGauge, uint LowHp, IPlayerCharacter? OpenTarget, Ast.Group Group,
         IPlayerCharacter? SelectedEnemy, IPlayerCharacter? SelectedAlly, bool Focused,
         IPlayerCharacter? ElixirEnemy = null, IPlayerCharacter? SearchTarget = null, float SearchDistance = float.PositiveInfinity,
-        IPlayerCharacter? SearchOpen = null)
+        IPlayerCharacter? SearchOpen = null, IPlayerCharacter? Pursuit = null)
     {
         internal IPlayerCharacter? AttackTarget => SearchTarget ?? Nearest;
         internal IPlayerCharacter? AttackOpenTarget => SearchOpen ?? OpenTarget;
         internal float AttackDistance => SearchTarget != null ? SearchDistance : Distance;
     }
 
-    private Field ScanField(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, bool combat)
+    private Field ScanField(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, bool combat, bool pursue = false)
     {
         var job = player.ClassJob.RowId;
         var basic = PvpTargetPolicy.BasicAttack(job);
@@ -99,6 +99,9 @@ internal sealed unsafe partial class PvpCombatModule
         var prioritizeElixir = Preferences.Current.PvpPrioritizeElixir;
         IPlayerCharacter? elixirEnemy = null;
         var elixirDistance = float.PositiveInfinity;
+        IPlayerCharacter? pursuit = null;
+        var pursuitClear = false;
+        var pursuitDistance = float.PositiveInfinity;
         // Keep the full defensive picture even with a negative preference.
         var scanRange = Math.Max(50, RotationRange(50));
         var executeRange = ProbeRange(40);
@@ -127,12 +130,18 @@ internal sealed unsafe partial class PvpCombatModule
                 ++enemies20;
             if (search <= executeRange) lowHp = Math.Min(lowHp, enemy.CurrentHp);
             var selected = PvpTargetPolicy.Preferred(prefer, visible, enemy.GameObjectId);
-            var drinking = prioritizeElixir && search <= executeRange && search < elixirDistance && DrinkingElixir(enemy);
+            var drinking = prioritizeElixir && search <= executeRange && (pursue || search < elixirDistance) && DrinkingElixir(enemy);
             if (!selected && !drinking && edge >= openDistance && (!directed || search >= searchOpenDistance)) continue;
             var guarded = avoidGuarded && HasActiveGuard(enemy);
-            if ((!selected && guarded && edge >= closest) || !InPvpSight(enemy)) continue;
+            if (!selected && guarded && edge >= closest) continue;
+            var clear = InPvpSight(enemy);
+            if (pursue && drinking && !guarded &&
+                PvpTargetPolicy.PreferDrinker(enemy.GameObjectId, edge, clear, prefer ? visible : 0, pursuitId,
+                    pursuit?.GameObjectId ?? 0, pursuitDistance, pursuitClear) && PursuitVulnerable(enemy))
+                (pursuit, pursuitDistance, pursuitClear) = (enemy, edge, clear);
+            if (!clear) continue;
             if (directed && !guarded && search < searchOpenDistance) (searchOpen, searchOpenDistance) = (enemy, search);
-            if (drinking && !guarded) (elixirEnemy, elixirDistance) = (enemy, search);
+            if (drinking && !guarded && search < elixirDistance) (elixirEnemy, elixirDistance) = (enemy, search);
             if (selected) selectedEnemy = enemy;
             if (edge > scanRange) continue;
             if (edge < closest) (nearest, closest) = (enemy, edge);
@@ -145,12 +154,12 @@ internal sealed unsafe partial class PvpCombatModule
             gauge != null && gauge->BarUnits > 0 && gauge->CurrentUnits == gauge->BarUnits, lowHp, openTarget, group,
             selectedEnemy, selectedEnemy == null ? SelectedAlly(player, visible) : null,
             PvpRecoveryPolicy.Assess(combat && Preferences.Current.PvpSmartRecovery, now, Awareness,
-                burst.Threatened) == PvpPressure.Focused, elixirEnemy, searchTarget, searchDistance, searchOpen);
+                burst.Threatened) == PvpPressure.Focused, elixirEnemy, searchTarget, searchDistance, searchOpen, pursuit);
     }
 
     // Independent of the virtual button and of which Wrath presets are enabled.
     // Try actual actions on this job only. One use consumes the entire tick.
-    private void FullRotation(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, bool combat)
+    private void FullRotation(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, bool combat, Field? observed = null)
     {
         var job = player.ClassJob.RowId;
         if (Full.Buttons(job).IsEmpty || PvpTargetPolicy.BasicAttack(job) == 0)
@@ -163,7 +172,7 @@ internal sealed unsafe partial class PvpCombatModule
             ResetFullRotation();
             fullJob = job;
         }
-        var f = ScanField(manager, player, visible, now, combat);
+        var f = observed ?? ScanField(manager, player, visible, now, combat);
         if (f.Distance <= 25) fullReadyAt = now;
         Span<uint> storage = stackalloc uint[64];
         var self = storage[..CopyStatuses(player, storage)];

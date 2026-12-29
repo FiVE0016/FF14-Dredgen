@@ -133,6 +133,27 @@ internal static class PvpTargetPolicy
         casting && type == 1 && action == PvpAbilityPolicy.Elixir &&
         elapsed >= 0 && elapsed < total && float.IsFinite(total);
 
+    // A drinker is observable even when no attack currently has line of sight.
+    // Stay with an active pursuit through occlusion. A deliberately selected
+    // second drinker can replace it. Rank fresh ties by visibility and distance.
+    internal static bool PreferDrinker(ulong id, float edge, bool clear, ulong selected, ulong tracked,
+        ulong best, float bestEdge, bool bestClear)
+    {
+        if (id is 0 or 0xE0000000 || !(edge is >= 0 and <= 40)) return false;
+        if (best == 0) return true;
+        if ((id == selected) != (best == selected)) return id == selected;
+        if ((id == tracked) != (best == tracked)) return id == tracked;
+        if (clear != bestClear) return clear;
+        return edge != bestEdge ? edge < bestEdge : id < best;
+    }
+
+    internal static bool PursuitEmergency(bool critical, bool burst, bool focused, int hp, PvpDashSettings settings) =>
+        critical || hp <= settings.DangerHp && (burst || focused && settings.EscapeFocus);
+
+    internal static bool PursuitCanMove(bool clear, bool inReach, float edge, float secondsLeft, bool bound,
+        bool holdPosition) => !bound && !holdPosition && edge is > 0 and <= 40 &&
+        secondsLeft > .35f && float.IsFinite(secondsLeft) && !(clear && inReach);
+
     // Run complete direct-attack passes before comparing individual buttons.
     // A short-range button on a drinker must not consume a ready ranged shot
     // at the selected enemy. Every pass still validates the actual action.

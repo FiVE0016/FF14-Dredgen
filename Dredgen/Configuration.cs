@@ -188,6 +188,7 @@ public sealed partial class Configuration : IPluginConfiguration
     public bool PvpTargeting { get; set; }
     public bool PvpPreferSelected { get; set; }
     public bool PvpPrioritizeElixir { get; set; } = true;
+    public bool PvpPursueElixir { get; set; } = true;
     public bool PvpNeutralResources { get; set; } = true;
     public bool PvpFocusFire { get; set; }
     public bool PvpAllSkills { get; set; } = true;
