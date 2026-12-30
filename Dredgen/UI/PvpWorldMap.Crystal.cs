@@ -9,6 +9,7 @@ internal sealed partial class PvpWorldMap
 
     internal void FinishCrystalWheel()
     {
+        if (crystalAreaZone != 0 && crystalInputFrame != ImGui.GetFrameCount()) Wheel?.ClearClick();
         if (crystalWheelFrame == -2 || crystalWheelFrame == ImGui.GetFrameCount()) return;
         crystalWheelFrame = -2;
         crystalWheelRemainder = 0;

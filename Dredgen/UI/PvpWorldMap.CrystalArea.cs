@@ -5,6 +5,8 @@ namespace LocalToolkit;
 
 internal sealed partial class PvpWorldMap
 {
+    internal Action<uint, string>? ReportCrystalArea { get; init; }
+    private bool crystalDrawConfirmed;
     private uint crystalAreaZone;
     private bool crystalAreaOpen, crystalPressed;
     private int crystalInputFrame = -1;
@@ -16,10 +18,24 @@ internal sealed partial class PvpWorldMap
     internal void CrystalAreaZone(uint zone)
     {
         if (zone == crystalAreaZone) return;
-        crystalAreaZone = PvpMapSheet.Find(zone)?.IsCrystal == true ? zone : 0;
+        var next = PvpMapSheet.Find(zone)?.IsCrystal == true ? zone : 0;
+        if (next == crystalAreaZone) return;
+        Wheel?.ClearClick();
+        crystalAreaZone = next;
         crystalPressed = crystalAreaOpen = false;
         crystalInputFrame = -1;
         crystalPlacement = null;
+    }
+
+    internal void ToggleCrystalArea(uint zone, string source)
+    {
+        CrystalAreaZone(zone);
+        if (crystalAreaZone == 0) return;
+        crystalAreaOpen = !crystalAreaOpen;
+        crystalDrawConfirmed = false;
+        crystalPlacement = null;
+        crystalZoom = 1;
+        ReportCrystalArea?.Invoke(zone, source + (crystalAreaOpen ? "展开" : "收起"));
     }
 
     // Observe a press and a release over the same visible map. A drag to
@@ -39,7 +55,27 @@ internal sealed partial class PvpWorldMap
             !InMiniView(mouse - mini.Center, mini.Radius, cfg.PvpMap.SquareMinimap) ||
             miniLayers.Covered(mouse, mouse + Vector2.One))
         {
+            Wheel?.ClearClick();
             crystalPressed = false;
+            return;
+        }
+        var threshold = Math.Max(3f, ImGui.GetIO().MouseDragThreshold);
+        // A background draw list does not own the mouse. Dalamud can omit
+        // both button events from ImGui. Use one input source per frame.
+        if (Wheel is { Active: true } input)
+        {
+            crystalPressed = false;
+            var origin = ImGui.GetMainViewport().Pos;
+            var click = input.PollClick(mouse - origin, mini.Center - origin, mini.Radius,
+                cfg.PvpMap.SquareMinimap, threshold);
+            if (click is { } hit)
+            {
+                var down = origin + hit.Down;
+                var up = origin + hit.Up;
+                if (miniLayers.Covered(down, down + Vector2.One) || miniLayers.Covered(up, up + Vector2.One))
+                    ReportCrystalArea?.Invoke(zone, "点击处被界面遮挡");
+                else ToggleCrystalArea(zone, "单击小图");
+            }
             return;
         }
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
@@ -48,7 +84,6 @@ internal sealed partial class PvpWorldMap
             crystalPressAt = mouse;
         }
         if (!crystalPressed) return;
-        var threshold = Math.Max(3f, ImGui.GetIO().MouseDragThreshold);
         if (Vector2.DistanceSquared(crystalPressAt, mouse) > threshold * threshold ||
             ImGui.IsMouseDragging(ImGuiMouseButton.Left))
         {
@@ -57,9 +92,7 @@ internal sealed partial class PvpWorldMap
         }
         if (!ImGui.IsMouseReleased(ImGuiMouseButton.Left)) return;
         crystalPressed = false;
-        crystalAreaOpen = !crystalAreaOpen;
-        crystalPlacement = null;
-        crystalZoom = 1;
+        ToggleCrystalArea(zone, "界面单击");
     }
 
     internal static Vector4 CrystalAreaBounds(Vector2 origin, Vector2 viewport, float unit, Vector4? saved)
@@ -121,7 +154,7 @@ internal sealed partial class PvpWorldMap
             if (ImGui.CalcTextSize(title).X > size.X - header * 2) title = sheet.Name;
             DredgenTheme.Label(draw, top + new Vector2(.7f * unit, (header - unit) * .5f), ink, title);
             ImGui.SetCursorScreenPos(control);
-            if (ImGui.InvisibleButton("##close", new Vector2(header))) crystalAreaOpen = false;
+            if (ImGui.InvisibleButton("##close", new Vector2(header))) ToggleCrystalArea(frame.Zone, "关闭键");
             if (ImGui.IsItemHovered())
             {
                 draw.AddRectFilled(control, control + new Vector2(header), 0x503D46EA);
@@ -164,6 +197,11 @@ internal sealed partial class PvpWorldMap
             }
             finally { draw.PopClipRect(); }
             draw.AddRect(top, end, PvpRadarColors.Opacity(ink, 112));
+            if (crystalAreaOpen && !crystalDrawConfirmed)
+            {
+                crystalDrawConfirmed = true;
+                ReportCrystalArea?.Invoke(frame.Zone, "左上角大图已绘制");
+            }
         }
         finally
         {

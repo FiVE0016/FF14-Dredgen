@@ -211,6 +211,18 @@ internal sealed unsafe partial class PvpCombatModule
             "[DREDGEN] 已按保存的大小地图开关恢复战术地图。");
     }
 
+    internal bool CanToggleCrystalArea()
+    {
+        if (PvpMapSheet.Find(PvPMapZone)?.IsCrystal != true)
+            chat.Print("[DREDGEN] 进入水晶冲突后可展开战术大地图。");
+        else if (!Preferences.Current.WantsTacticalMinimap)
+            chat.Print("[DREDGEN] 请先在「战术与地图 → 地图接管」启用战术小地图。");
+        else if (OriginalMapsRequested)
+            chat.Print("[DREDGEN] 当前使用原图，输入 /dredgen tactical 恢复战术地图。");
+        else return true;
+        return false;
+    }
+
     internal void ToggleMaps()
     {
         var cfg = Preferences.Current;

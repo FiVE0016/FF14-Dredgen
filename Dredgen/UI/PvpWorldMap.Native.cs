@@ -148,13 +148,14 @@ internal sealed partial class PvpWorldMap
                 DrawMiniLabels(draw, frame, cfg, mini, view, unit, viewport.WorkPos, viewport.WorkSize, miniLayers, combat);
             if (drawn && crystal && !large)
                 DrawCrystalControls(combat.Preferences, mini, unit, viewport.Pos, viewport.Size);
-            if (sheet.IsCrystal && !blocked && !areaOpen && !large)
+            // An invalid or off-screen AreaMap may still report IsVisible.
+            // Only an actually drawn large map should take precedence.
+            if (sheet.IsCrystal && !blocked && !large)
             {
                 if (drawn) CrystalAreaInput(zone, cfg, mini);
                 if (crystalAreaOpen && crystalAreaZone == zone)
                     DrawCrystalArea(combat, cfg, sheet, terrain, frame, unit);
             }
-            else if (areaOpen || large) CrystalAreaZone(0);
             if (drawn && loggedMiniZone != zone)
             {
                 combat.ReportMapDraw(zone, false);

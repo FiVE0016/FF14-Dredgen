@@ -67,7 +67,7 @@ public sealed partial class Plugin : IDisposable
             crystalWheel = new(pi, log);
             window.CrystalWheel = crystalWheel;
             log.Information("[战术地图] 已启用独立地形与雷达，原版标记只读，前线位置槽仅用于地图。");
-            if (crystalWheel.Active) log.Information("[水晶小地图] 已接入悬停滚轮，设置 {Enabled}。", preferences.Current.PvpMap.CrystalWheel);
+            if (crystalWheel.Active) log.Information("[水晶小地图] 已接入左键单击和悬停滚轮，滚轮设置 {Enabled}。", preferences.Current.PvpMap.CrystalWheel);
             try { mapButton = new(interop, framework, clientState, condition, log, () => window.TacticalMode); }
             catch (Exception e) { log.Warning("[地图热键] 未加载。{Error}", DiagnosticPrivacy.Error(e)); }
             try { palette = new(pi, gameGui, clientState, condition, objects, data, textures, commands, preferences, chat, log); }
@@ -75,7 +75,7 @@ public sealed partial class Plugin : IDisposable
             registered = commands.AddHandler(Command, new CommandInfo(OnCommand)
             {
                 AllowedInMacros = true,
-                HelpMessage = "打开 DREDGEN。hotbar 打开热键栏，keys 设置快捷键，mouse 关闭鼠标穿透，help 使用说明，combo 一键连招，mode 执行模式，map 全局地图，mapButton 地图热键，mapToggle 切换地图，original 本区域暂用原版，tactical 恢复接管，quick 战斗小窗，radar 战术地图，sound 提示音，dash 自动位移，stats 统计，memory 内存诊断。旧宏 /ltpvp 继续可用。",
+                HelpMessage = "打开 DREDGEN。hotbar 打开热键栏，keys 设置快捷键，mouse 关闭鼠标穿透，help 使用说明，combo 一键连招，mode 执行模式，map 全局地图，area 展开或收起水晶冲突大地图，mapButton 地图热键，mapToggle 切换地图，original 本区域暂用原版，tactical 恢复接管，quick 战斗小窗，radar 战术地图，sound 提示音，dash 自动位移，stats 统计，memory 内存诊断。旧宏 /ltpvp 继续可用。",
             });
             if (!registered) throw new InvalidOperationException("命令 /dredgen 已占用。");
             pi.UiBuilder.Draw += window.Draw;
@@ -106,6 +106,8 @@ public sealed partial class Plugin : IDisposable
             commands.ProcessCommand("/ltpvp " + topic);
         else if (topic is "original" or "tactical")
             combat.SelectOriginalMaps(topic == "original");
+        else if (topic == "area")
+            window.ToggleCrystalArea();
         else if (topic == "maptoggle")
             combat.ToggleMaps();
         else if (topic == "mapbutton")

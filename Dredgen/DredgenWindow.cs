@@ -15,7 +15,16 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
 
     private static readonly HelpTopic[] Topics = ToolboxHelp.Sections.SelectMany(s => s.Topics).ToArray();
     private enum View { Battle, Favorites, Manual }
-    private readonly PvpWorldMap worldMap = new();
+    private readonly PvpWorldMap worldMap = new()
+    {
+        ReportCrystalArea = (zone, action) => log?.Information("[水晶大地图] 区域 {Zone}，{Action}。", zone, action),
+    };
+
+    internal void ToggleCrystalArea()
+    {
+        if (combat.CanToggleCrystalArea()) worldMap.ToggleCrystalArea(combat.PvPMapZone, "命令");
+    }
+
     internal PvpCrystalWheel? CrystalWheel { set => worldMap.Wheel = value; }
     internal bool TacticalMode => worldMap.TacticalVisible && !combat.OriginalMapsRequested && combat.PvPMapZone != 0;
 
