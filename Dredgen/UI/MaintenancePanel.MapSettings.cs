@@ -38,10 +38,10 @@ internal static partial class MaintenancePanel
             CombatSection("小地图");
             ImGui.TextWrapped(MinimapLayerLink.Current switch
             {
-                3 => "跟随机灵 · 始终置顶",
-                4 => "跟随机灵 · 原版机制",
-                5 or 6 => "跟随机灵 · 始终置底",
-                _ => "使用本地地图层级。启用机灵后自动跟随其小地图设置。",
+                3 => "跟随 AETHER GHOST · 始终置顶",
+                4 => "跟随 AETHER GHOST · 原版机制",
+                5 or 6 => "跟随 AETHER GHOST · 始终置底",
+                _ => "使用本地地图层级。启用 AETHER GHOST 后自动跟随其小地图设置。",
             });
             CombatNote("水晶冲突独立雷达支持悬停滚轮和加减按钮。其他模式沿用原版缩放，未读到缩放时使用备用范围。");
             DrawMinimapSettings(prefs);

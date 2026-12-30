@@ -93,7 +93,7 @@ internal sealed unsafe partial class PvpCombatModule
             if (task.IsFaulted)
                 RadarAudioStatus = task.Exception?.GetBaseException() is IOException or InvalidDataException or UnauthorizedAccessException
                     ? previewTone == null || SoundPack.Find(previewTone.ClipId) != null
-                        ? "默认音效包缺失或损坏，请检查德瑞捷安装目录。"
+                        ? "默认音效包缺失或损坏，请检查 DREDGEN 安装目录。"
                         : "极限技音效副本不可用，请重新导入。实战会保留游戏原声。"
                     : "音效播放失败，请检查默认播放设备。";
             CancelLimitPreview();

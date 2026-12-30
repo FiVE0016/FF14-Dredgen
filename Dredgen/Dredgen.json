@@ -2,9 +2,9 @@
   "Author": "FiVE0016",
   "Name": "DREDGEN",
   "InternalName": "Dredgen",
-  "AssemblyVersion": "1.0.0.75",
-  "Punchline": "THE WOLVES' DEN · PvP 战斗、战术地图与统计",
-  "Description": "输入 /dredgen 打开设置，/dredgen help 打开使用说明，/dredgen map 查看矢量全局地图，/dredgen quick 切换战斗小窗。保留 /ltpvp toggle、status、stats 及 on、off。\n\n支持 21 个职业的 PvP 循环、选敌、支援、位移、骑乘和生存策略。支持 PvP 大小地图接管，按住 Alt 查看原版。可调整地形线宽、自动位移阈值、战术地图、射程、描边和音效，查看防御观察、技能回执及对局统计。\n\n独立于 AETHER GHOST 运行。首次使用时从原配置继承 PvP 选项，之后单独保存。",
+  "AssemblyVersion": "1.0.0.76",
+  "Punchline": "看懂战场，掌握交锋的主动权。实时追踪资源，按敌人距离调整打法，赛后复核伤害。",
+  "Description": "还差一点就能打碎冰块，敌人却从侧面逼近。\n开启自动循环和「自动攻击中立资源」后，DREDGEN 会看周围有没有敌人。没人靠近时用常规技能打冰，保留极限技和主动突进。敌人进入设定范围，就只用普攻和基础连段打冰，把其他技能留给交锋。\n\n战术地图　圆圈大小区分大冰和小冰，绿色实线表示剩余血量，点线表示已打掉的部分。占领点用阵营色显示进度。\n圣灵药追击　敌人躲在掩体后喝药时，按视线、路线和位移落点尝试接近，能打到就优先尝试快速命中。\n职业战斗辅助　支持 21 个职业，可调整集火、防御、撤离和自救条件。\n赛后复核　在本地匿名报告中查看符合条件的伤害来源和命中前距离，异常记录仅供复核。\n\n输入 /dredgen 打开设置，/dredgen map 查看全局地图。自动模式可能在进入 PvP 时启动。关窗不会停止循环，/dredgen off 可停止本场景的循环。下次是否自动启动取决于循环模式和启动设置。\n第三方插件存在账号处罚风险。启用前请查看使用说明与非商业许可。",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15
 }

@@ -193,7 +193,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         if (arg.Equals("combo", StringComparison.OrdinalIgnoreCase)) { RequestCombo(); return; }
         if (arg.Equals("status", StringComparison.OrdinalIgnoreCase) && Mode != PvpControlMode.Automatic)
         {
-            chat.Print($"德瑞捷　{PvpControl.Describe(Mode)}。{ComboHint} {WrathPauseStatus}");
+            chat.Print($"DREDGEN　{PvpControl.Describe(Mode)}。{ComboHint} {WrathPauseStatus}");
             return;
         }
         if (arg.Equals("stats", StringComparison.OrdinalIgnoreCase))

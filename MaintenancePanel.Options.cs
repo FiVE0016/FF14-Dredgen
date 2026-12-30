@@ -46,7 +46,7 @@ internal static partial class MaintenancePanel
 #if DREDGEN
         MemoryBlock("本插件缓存", memory.Caches);
 #else
-        MemoryBlock("机灵缓存与 BMR 绘图队列", memory.Caches);
+        MemoryBlock("AETHER GHOST 缓存与 BMR 绘图队列", memory.Caches);
         ImGui.TextWrapped("BMR 待处理包属于外部插件。连续两次达到 128 包会记录积压警告。移出量只表示离开队列，不能证明画面已显示。");
 #endif
         ImGui.Spacing();

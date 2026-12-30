@@ -111,10 +111,10 @@ internal sealed unsafe partial class PvpCombatModule
             loggedCrystal = 0;
             log.Information("[地图层级] {Policy}", policy switch
             {
-                3 => "跟随机灵 · 始终置顶",
-                4 => "跟随机灵 · 原版机制",
-                5 or 6 => "跟随机灵 · 始终置底",
-                _ => "机灵已卸载，跟随本地地图",
+                3 => "跟随 AETHER GHOST · 始终置顶",
+                4 => "跟随 AETHER GHOST · 原版机制",
+                5 or 6 => "跟随 AETHER GHOST · 始终置底",
+                _ => "AETHER GHOST 已卸载，跟随本地地图",
             });
         }
         if (client.TerritoryType == 0 || PvpMapSheet.Find(client.TerritoryType) is { IsCrystal: true }) return;

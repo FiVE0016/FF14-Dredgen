@@ -94,7 +94,7 @@ internal sealed partial class PvpWorldMap
                 draw.AddLine(tip - 4 * dx, tip, ink, stroke);
                 draw.AddLine(tip, tip - dx - dy, ink, stroke);
             }
-            if (hover) ImGui.SetTooltip(original ? "当前为原版地图，点击返回德瑞捷" : "当前为德瑞捷地图，点击切换至原版");
+            if (hover) ImGui.SetTooltip(original ? "当前为原版地图，点击返回 DREDGEN" : "当前为 DREDGEN 地图，点击切换至原版");
             return clicked;
         }
         finally

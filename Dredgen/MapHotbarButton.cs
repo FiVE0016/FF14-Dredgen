@@ -59,7 +59,7 @@ internal sealed unsafe class MapHotbarButton : IDisposable
     internal static void DrawSettings()
     {
         ToolboxUi.Section("地图切换热键");
-        ImGui.TextWrapped("将原生宏窗口中的「地图切换」图标拖到普通或十字热键栏。金色卷轴表示原版，交叉双剑表示德瑞捷。");
+        ImGui.TextWrapped("将原生宏窗口中的「地图切换」图标拖到普通或十字热键栏。金色卷轴表示原版，交叉双剑表示 DREDGEN。");
         var button = instance;
         if (button != null)
         {

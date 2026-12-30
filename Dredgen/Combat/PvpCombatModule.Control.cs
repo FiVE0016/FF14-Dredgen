@@ -35,7 +35,7 @@ internal sealed unsafe partial class PvpCombatModule
             _ => (PvpControlMode?)null
         };
         if (mode.HasValue) SelectControl(mode.Value);
-        chat.Print($"德瑞捷　{PvpControl.Describe(Mode)}。/dredgen mode auto | one | hint | off　单次连招 /dredgen combo");
+        chat.Print($"DREDGEN　{PvpControl.Describe(Mode)}。/dredgen mode auto | one | hint | off　单次连招 /dredgen combo");
     }
 
     internal void SelectControl(PvpControlMode mode)

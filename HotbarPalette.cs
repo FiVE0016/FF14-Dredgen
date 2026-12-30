@@ -45,7 +45,7 @@ internal sealed unsafe class HotbarPalette : IDisposable
         new("切到一键模式", "/dredgen mode one", 66310),
         new("切到推荐模式", "/dredgen mode hint", 66311),
         new("关闭循环模式", "/dredgen mode off", 66312),
-        new("打开德瑞捷", "/dredgen", 66313),
+        new("打开 DREDGEN", "/dredgen", 66313),
     ];
 #else
     private const string Command = "/agkey";
@@ -84,14 +84,14 @@ internal sealed unsafe class HotbarPalette : IDisposable
     ];
     private readonly Item[] buttons =
     [
-        new("打开机灵", "/windowfix", 66319),
+        new("打开 AETHER GHOST", "/windowfix", 66319),
         new("解除目标锁定", "/targetpriority release", 66320),
         new("锁定当前目标", "/targetpriority lock", 66321),
         new("卫月设置", "/windowfix settings", 66322),
         new("显示全部窗口", "/windowfix showall", 66323),
         new("隐藏或显示窗口", "/windowfix toggleall", 66324),
         new("插件中心", "/windowfix plugins", 66325),
-        new("德瑞捷战斗小窗", "/windowfix quick", 66326),
+        new("DREDGEN 战斗小窗", "/windowfix quick", 66326),
     ];
 #endif
     private static HotbarPalette? active;

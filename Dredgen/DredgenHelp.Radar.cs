@@ -92,7 +92,7 @@ internal static partial class ToolboxHelp
         ["悬崖线"] = MarkerColor("悬崖线", "高低落差边缘。"),
         ["网格与十字线"] = MarkerColor("网格与十字线", "坐标网格和经典雷达十字线。"),
         ["比例尺"] = MarkerColor("比例尺", "大地图的距离刻度和单位。"),
-        ["切图键 · 战术图"] = MarkerColor("切图键 · 战术图", "当前处于德瑞捷地图时的切图键。"),
+        ["切图键 · 战术图"] = MarkerColor("切图键 · 战术图", "当前处于 DREDGEN 地图时的切图键。"),
         ["切图键 · 原图"] = MarkerColor("切图键 · 原图", "切回原版地图后的返回键。"),
         ["缩放按钮"] = MarkerColor("缩放按钮", "独立小地图的加号与减号。"),
         ["战术信息"] = MarkerColor("战术信息", "人数、距离与技能时间。"),

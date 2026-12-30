@@ -280,7 +280,7 @@ internal static partial class MaintenancePanel
             "临时暂停 Wrath 自动循环", static c => c.PvpPauseWrath,
             static (c, value) => c.PvpPauseWrath = value, ref pvpPauseWrathError);
         if (wrathHint != null)
-            CombatNote($"德瑞捷自动循环和一键连招可独立使用。暂停 Wrath 循环和自定义单体键兼容功能需要 WrathCombo。{wrathHint}");
+            CombatNote($"DREDGEN 自动循环和一键连招可独立使用。暂停 Wrath 循环和自定义单体键兼容功能需要 WrathCombo。{wrathHint}");
     }
 
     private static void DrawPvpSwitch(PvpCombatModule combat, bool quick)
@@ -371,7 +371,7 @@ internal static partial class MaintenancePanel
         }
         CombatNote(cfg.PvpAllSkills
             ? "可自动使用支援技能和极限技。连按普通输出键时，自动循环优先。"
-            : "使用德瑞捷基础连击和生存技能，不需要 WrathCombo 推荐。");
+            : "使用 DREDGEN 基础连击和生存技能，不需要 WrathCombo 推荐。");
         CombatNote($"{dash}。在「生存 → 移动与休整」调整。");
     }
 
