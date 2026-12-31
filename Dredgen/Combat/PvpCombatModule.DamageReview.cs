@@ -112,6 +112,10 @@ internal sealed unsafe partial class PvpCombatModule
             if (!run.Skills.TryGetValue(hit.Action, out var skill))
                 run.Skills[hit.Action] = skill = ReviewSkill(hit.Action);
             run.Review.Observe(hit, skill);
+#if JOURNAL
+            if (run.Zone == journalZone && (hit.Target == run.Owner || hit.Source == run.Owner))
+                JournalHit(hit.Target == run.Owner,hit.Action,hit.Damage);
+#endif
         }
     }
 

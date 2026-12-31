@@ -13,7 +13,6 @@ internal sealed unsafe class DredgenHooks : IDisposable
 {
     private readonly IFramework framework;
     private readonly IClientState client;
-    private readonly IObjectTable objects;
     private readonly IPluginLog log;
     private readonly PvpCombatModule combat;
     private readonly Hook<ActionManager.Delegates.UseAction> use;
@@ -24,11 +23,10 @@ internal sealed unsafe class DredgenHooks : IDisposable
     private volatile bool active;
 
     internal DredgenHooks(IGameInteropProvider interop, IFramework framework, IClientState client,
-        IObjectTable objects, IPluginLog log, PvpCombatModule combat)
+        IPluginLog log, PvpCombatModule combat)
     {
         this.framework = framework;
         this.client = client;
-        this.objects = objects;
         this.log = log;
         this.combat = combat;
         try
@@ -95,7 +93,10 @@ internal sealed unsafe class DredgenHooks : IDisposable
 
         var observeEmpty = false;
         var deferred = false;
-        if (mode is ActionManager.UseActionMode.None or ActionManager.UseActionMode.Combo)
+        // An exact synchronous match is not a hotbar press. Leave the normal
+        // attack restrictions below intact, including dummy and duel checks.
+        if (PvpCombatModule.ActionOwner(type, id) == null &&
+            mode is ActionManager.UseActionMode.None or ActionManager.UseActionMode.Combo)
         {
             var dash = combat.RouteDashInput(self, id, ref target);
             if (dash is PvpCombatModule.DashInput.Placed or PvpCombatModule.DashInput.Refused)
@@ -149,24 +150,22 @@ internal sealed unsafe class DredgenHooks : IDisposable
             return location.Original(self, type, id, target, pos, extra, flags);
 
         var dash = PvpDisplacementCatalog.Get(id).IsMovement;
-        if ((dash && !combat.AllowDashExecution(self, id, target)) ||
+        var owner = PvpCombatModule.ActionOwner(type, id);
+        if ((owner == null && dash && !combat.AllowDashExecution(self, id, target)) ||
             !combat.AllowManualAttack(self, id, target, null, out var victim))
         {
             ++manualGuardBlocks;
             return false;
         }
-        var origin = dash ? objects.LocalPlayer?.Position ?? default : default;
         var sequence = self->LastUsedActionSequence;
         var result = location.Original(self, type, id, target, pos, extra, flags);
         try
         {
             // A press or queue insertion does not prove that a request was sent.
             var after = self->LastUsedActionSequence;
-            if (PvpManualGuardPolicy.Sent(result, sequence, after))
-            {
-                if (dash) combat.ObserveDashRequest(id, origin);
-                if (victim != 0) combat.ObserveManualAttack(id, victim, after);
-            }
+            var sent = PvpManualGuardPolicy.Sent(result, sequence, after);
+            if (result || after != sequence) combat.ObserveExternalAction(id, dash, sent, owner);
+            if (owner == null && sent && victim != 0) combat.ObserveManualAttack(id, victim, after);
         }
         catch (Exception ex) { log.Debug("[PvP] 无法记录技能请求。{Error}", DiagnosticPrivacy.Error(ex)); }
         return result;

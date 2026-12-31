@@ -160,7 +160,7 @@ internal sealed unsafe partial class PvpCombatModule
             var extra = ActionManager.GetExtraParamForSummonAction(Mch.Turret);
             var before = manager->LastUsedActionSequence;
             if (!RecordAttempt(manager, Mch.Turret, now, before,
-                manager->UseActionLocation(ActionType.Action, Mch.Turret, 0xE0000000UL, &point, extra, 0),
+                SendRotationAction(manager, ActionType.Action, Mch.Turret, 0xE0000000UL, &point, extra),
                 enemy.GameObjectId, ground: true))
             {
                 state = "炮塔落点未被接受，继续普通循环。";

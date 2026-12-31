@@ -216,6 +216,7 @@ internal sealed unsafe partial class PvpCombatModule
             }
             if (pet == 0 && reply.Sequence != 0)
             {
+                departure = departure.Receive(statsOwner, statsZone, reply);
                 warriorTiming.ObserveReply(reply.Sequence, reply.At);
                 ObserveDefenseReply(reply);
                 if (reply.Action == PvpMachinistPolicy.Bio && toolReceipt.At != 0 &&
@@ -239,6 +240,9 @@ internal sealed unsafe partial class PvpCombatModule
                     statsDirty = true;
             }
             if (!stats.Receive(reply)) continue;
+#if JOURNAL
+            JournalReply(reply);
+#endif
             if (pet == 0 && reply.Action == PvpDancerPolicy.Limit && reply.Sequence != 0)
                 dancerLimitAt = reply.Error == 0 && AutomaticOffense && AllSkills &&
                     Preferences.Current.PvpSmartLimit ? reply.At : 0;
@@ -334,7 +338,12 @@ internal sealed unsafe partial class PvpCombatModule
             warriorTiming.Submit(now, action, seq);
         sprintWindow.Reset();
         if (action is 29515 or 29516 && aim.Target == 0) aim = aim with { Target = victim };
-        stats.Submit(now, action, previous == seq ? 0u : seq, sent, aim);
+        if (!sent && (previous != seq || manager->ActionQueued))
+            stats.Uncertain(now, action);
+        else stats.Submit(now, action, previous == seq ? 0u : seq, sent, aim);
+#if JOURNAL
+        JournalAttempt(action,sent,previous!=seq,ground,aim);
+#endif
         if (action == PvpAbilityPolicy.Sprint)
             SprintAttempt(now, sent, previous != seq);
         statsDirty = true;
@@ -441,6 +450,14 @@ internal sealed unsafe partial class PvpCombatModule
         catch (Exception ex) { log.Debug("[PvP] 结算统计中断。{Error}", DiagnosticPrivacy.Error(ex)); }
         finally
         {
+#if JOURNAL
+            if(statsOwner!=0 && journalZone!=0 && statsZone==journalZone)
+                foreach(var (skill,row) in stats.Rows)
+                    JournalNotice("本场技能统计",$"技能 {skill}，尝试 {row.Attempts}，编号确认 {row.Confirmed}，"+
+                        $"本地未受理 {row.LocalRejects}，游戏拒绝 {row.ServerRejects}，未确认 {row.Unknown}，"+
+                        $"命中 {row.Hits}，总伤害 {row.Damage}");
+            JournalFinish();
+#endif
             statsOwner = statsZone = 0;
             dancerLimitAt = 0;
             personalRecasts.Reset();
@@ -522,6 +539,9 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (client.TerritoryType == PvpTargetPolicy.Den || !client.IsPvPExcludingDen && statsOwner == 0) return;
         completed = true;
+        ResetControl();
+        EndElixirPursuit();
+        departure = default;
         FinishReview("对局结束");
         limitSound?.Reset();
         useSound.Reset();

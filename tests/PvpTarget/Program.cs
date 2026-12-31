@@ -47,6 +47,9 @@ ResourceTests.Run(Check);
 ExecutionReceiptTests.Run(Check);
 CadenceTests.Run(Check);
 AwarenessTests.Run(Check);
+PursuitNavigationTests.Run(Check);
+MovementReplayTests.Run(Check);
+AutomationRecoveryTests.Run(Check);
 RadarAlertTests.Run(Check);
 RadarColorTests.Run(Check);
 DamageReviewTests.Run(Check);
@@ -196,7 +199,7 @@ Check(!Rotate(guarding: true), "preserve Guard");
 Check(!Rotate(manual: true), "respect manual action");
 Check(!Rotate(zone: Den, practice: true, manual: true), "respect manual action during practice");
 
-Check(ToggleMacro == "/ltpvp toggle", "hotbar macro is a single command with a space before its argument");
+Check(StartMacro == "/dredgen start", "hotbar macro starts the session without a toggle");
 foreach (var start in new[] { false, true })
 {
     Check(SessionEnabled(false, true, start, !start) == start, "login or reload applies startup preference");
@@ -205,29 +208,27 @@ foreach (var start in new[] { false, true })
     Check(!SessionEnabled(true, true, start, false), "login defaults cannot undo a live pause");
     Check(SessionEnabled(true, true, start, true), "login defaults cannot stop a live rotation");
 }
-var macroArgument = ToggleMacro[(ToggleMacro.IndexOf(' ') + 1)..];
+var macroArgument = StartMacro[(StartMacro.IndexOf(' ') + 1)..];
 foreach (var initial in new[] { false, true })
 {
-    Check(SessionSwitch(" On ", initial) == true, $"on enables or keeps an enabled session from {initial}");
-    Check(SessionSwitch("oFF", initial) == false, $"off stops or keeps a stopped session from {initial}");
-    Check(SessionSwitch("  StaTus ", initial) == initial, $"status preserves session {initial}");
-    Check(SessionSwitch("", initial) == initial && SessionSwitch("  ", initial) == initial,
-        $"empty argument reports session {initial}");
-    Check(SessionSwitch("ToGgLe  ", initial) == !initial, $"toggle ignores case and whitespace from {initial}");
-    Check(SessionSwitch("toggle on", initial) is null && SessionSwitch("unknown", initial) is null,
-        $"reject extra or unknown arguments from {initial}");
-    var first = SessionSwitch(macroArgument, initial);
-    Check(first == !initial, $"first macro press inverts session {initial}");
-    var second = SessionSwitch(macroArgument, first == true);
-    Check(second == initial, $"second macro press restores session {initial}");
+    Check(SessionCommand(" On ", initial) == SessionAction.Start &&
+        SessionCommand(macroArgument, initial) == SessionAction.Start, $"on and start are idempotent for {initial}");
+    Check(SessionCommand(" StOP ", initial) == SessionAction.Stop, $"only stop requests termination from {initial}");
+    Check(SessionCommand("oFF", initial) == (initial ? SessionAction.StopHint : SessionAction.Status),
+        $"off never terminates a held session from {initial}");
+    Check(SessionCommand("  StaTus ", initial) == SessionAction.Status &&
+        SessionCommand("", initial) == SessionAction.Status && SessionCommand("  ", initial) == SessionAction.Status,
+        $"empty and status report the session from {initial}");
+    Check(SessionCommand("ToGgLe  ", initial) == (initial ? SessionAction.StopHint : SessionAction.Start),
+        $"legacy toggle cannot terminate a held session from {initial}");
+    foreach (var command in new[] { "toggle on", "stop all", "stopped", "st op", "mode off", "unknown" })
+        Check(SessionCommand(command, initial) == SessionAction.Usage, $"reject malformed or unrelated command {command}");
     foreach (var whileSheathed in new[] { false, true })
     {
-        bool Ready(bool? session, bool drawn) => MayRotate(session == true, true, match, false, drawn,
+        bool Ready(bool drawn) => MayRotate(initial, true, match, false, drawn,
             false, false, false, false, false, whileSheathed);
-        Check(Ready(first, true) == !initial && Ready(second, true) == initial,
-            $"drawn rotation follows only the session, initial {initial}, sheathed setting {whileSheathed}");
-        Check(Ready(first, false) == (!initial && whileSheathed) && Ready(second, false) == (initial && whileSheathed),
-            $"sheathed rotation requires both switches, initial {initial}, sheathed setting {whileSheathed}");
+        Check(Ready(true) == initial, $"drawn eligibility depends on the active session, {initial}");
+        Check(Ready(false) == (initial && whileSheathed), $"sheathed rotation requires both switches, {initial}");
     }
 }
 

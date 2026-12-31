@@ -37,13 +37,16 @@ public sealed partial class Plugin : IDisposable
         ITargetManager targets, IDataManager data, ICommandManager commands, IChatGui chat,
         IPluginLog log, IFramework framework, IClientState clientState, ICondition condition,
         IDutyState dutyState, IPartyList party, IGameGui gameGui, ITextureProvider textures, ISigScanner scanner,
-        IReliableFileStorage files)
+        IReliableFileStorage files, IPlayerState identity)
     {
         this.pi = pi;
         this.commands = commands;
         this.framework = framework;
         client = clientState;
         this.log = log;
+#if JOURNAL
+        JourneyJournal.Attach("Dredgen",()=>pi.GetPluginConfigDirectory());
+#endif
         ReloadBridgeMigration.BeforeInstall(log);
         var storage = ConfigStorage.Open(pi.ConfigFile.FullName, files);
         var preferences = new ToolboxPreferences(DredgenConfigStore.Load(storage, pi, log), storage.Save);
@@ -58,8 +61,8 @@ public sealed partial class Plugin : IDisposable
             catch (Exception error) { log.Warning("[技能计时] 初始化失败。{Error}", DiagnosticPrivacy.Error(error)); }
             framework.Update += Update;
             combat = new(preferences, daily, pi, framework, clientState, condition, objects, targets, party,
-                data, commands, chat, log, dutyState, interop, gameGui, scanner, () => hooks?.Ready == true);
-            hooks = new(interop, framework, clientState, objects, log, combat);
+                data, commands, chat, log, dutyState, interop, gameGui, scanner, identity, () => hooks?.Ready == true);
+            hooks = new(interop, framework, clientState, log, combat);
             try { monk = new(daily, pi, preferences, framework, log); }
             catch (Exception e) { log.Warning("武僧连击补丁未加载。{Error}", DiagnosticPrivacy.Error(e)); }
             window = new(preferences, combat, monk, log, () => boss.PvpStatus, textures);
@@ -75,7 +78,7 @@ public sealed partial class Plugin : IDisposable
             registered = commands.AddHandler(Command, new CommandInfo(OnCommand)
             {
                 AllowedInMacros = true,
-                HelpMessage = "打开 DREDGEN。hotbar 打开热键栏，keys 设置快捷键，mouse 关闭鼠标穿透，help 使用说明，combo 一键连招，mode 执行模式，map 全局地图，area 展开或收起水晶冲突大地图，mapButton 地图热键，mapToggle 切换地图，original 本区域暂用原版，tactical 恢复接管，quick 战斗小窗，radar 战术地图，sound 提示音，dash 自动位移，stats 统计，memory 内存诊断。旧宏 /ltpvp 继续可用。",
+                HelpMessage = "打开 DREDGEN。stop 停止战斗自动化，start 开启自动循环，hotbar 打开热键栏，keys 设置快捷键，mouse 关闭鼠标穿透，help 使用说明，combo 一键连招，mode 执行模式，map 全局地图，area 展开或收起水晶冲突大地图，mapButton 地图热键，mapToggle 切换地图，original 本区域暂用原版，tactical 恢复接管，quick 战斗小窗，radar 战术地图，sound 提示音，dash 自动位移，stats 统计，memory 内存诊断。旧宏 /ltpvp 继续可用。",
             });
             if (!registered) throw new InvalidOperationException("命令 /dredgen 已占用。");
             pi.UiBuilder.Draw += window.Draw;
@@ -99,11 +102,10 @@ public sealed partial class Plugin : IDisposable
     private void OnCommand(string command, string args)
     {
         var topic = args.Trim().ToLowerInvariant();
-        if (topic == "combo") combat.RequestCombo();
+        if (topic is "stop" or "start" or "on" or "off" or "toggle" or "status") combat.RunCommand(topic);
+        else if (topic == "combo") combat.RequestCombo();
         else if (topic == "mode" || topic.StartsWith("mode ", StringComparison.Ordinal))
             combat.ControlCommand(topic[4..].Trim());
-        else if (topic is "on" or "off" or "toggle" or "status")
-            commands.ProcessCommand("/ltpvp " + topic);
         else if (topic is "original" or "tactical")
             combat.SelectOriginalMaps(topic == "original");
         else if (topic == "area")
@@ -131,6 +133,9 @@ public sealed partial class Plugin : IDisposable
 
     private void Update(IFramework sender)
     {
+#if JOURNAL
+        JourneyJournal.Pulse();
+#endif
         if (disposed || sender.IsFrameworkUnloading || combat == null) return;
         if (!iconRequested && pi.IsDev)
         {
@@ -168,6 +173,9 @@ public sealed partial class Plugin : IDisposable
     {
         if (disposed) return;
         disposed = true;
+#if JOURNAL
+        JourneyJournal.Close();
+#endif
         try { DisposeComponents(); }
         finally { ReloadBridge.Detach(); }
     }

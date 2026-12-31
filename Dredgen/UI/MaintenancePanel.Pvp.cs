@@ -193,6 +193,8 @@ internal static partial class MaintenancePanel
                 ToolboxHelp.DrawManual();
                 break;
             case PvpPage.Stats:
+                combat.DrawBattleExport();
+                ImGui.Spacing();
                 if (ToolboxUi.Jump == MemoryHelpTopics.Diagnostics)
                     ImGui.SetNextItemOpen(true, ImGuiCond.Always);
                 if (ImGui.CollapsingHeader("内存诊断"))
@@ -234,21 +236,31 @@ internal static partial class MaintenancePanel
         ImGui.TextUnformatted("循环模式");
         var width = ImGui.GetFontSize() * 8;
         ToolboxHelp.SameLineIfFits(width + ToolboxHelp.InlineWidth);
-        ImGui.SetNextItemWidth(Math.Clamp(ImGui.GetContentRegionAvail().X - ToolboxHelp.InlineWidth, 1, width));
-        if (ImGui.BeginCombo("##PvpControl", PvpControl.Describe(combat.Mode)))
+        if (combat.AutomationHeld) ImGui.TextUnformatted("自动循环");
+        else
         {
-            try
+            ImGui.SetNextItemWidth(Math.Clamp(ImGui.GetContentRegionAvail().X - ToolboxHelp.InlineWidth, 1, width));
+            if (ImGui.BeginCombo("##PvpControl", PvpControl.Describe(combat.Mode)))
             {
-                foreach (var mode in ControlModes)
-                    if (ImGui.Selectable(PvpControl.Describe(mode), mode == combat.Mode))
-                        combat.SelectControl(mode);
+                try
+                {
+                    foreach (var mode in ControlModes)
+                        if (ImGui.Selectable(PvpControl.Describe(mode), mode == combat.Mode))
+                            combat.SelectControl(mode);
+                }
+                finally { ImGui.EndCombo(); }
             }
-            finally { ImGui.EndCombo(); }
         }
         ToolboxHelp.Inline(ToolboxHelp.PvpControlHelp);
         if (combat.Mode == PvpControlMode.OneKey)
         {
-            if (ImGui.Button("执行一次")) combat.RequestCombo();
+            if (ImGui.Button("执行一次"))
+            {
+#if JOURNAL
+                combat.JournalPanel("单次连招");
+#endif
+                combat.RequestCombo();
+            }
             ToolboxHelp.Inline(ToolboxHelp.PvpCombo);
             const string copy = "复制连招宏";
             ToolboxHelp.SameLineIfFits(ImGui.CalcTextSize(copy).X + 2 * ImGui.GetStyle().FramePadding.X + ToolboxHelp.InlineWidth);
@@ -286,11 +298,18 @@ internal static partial class MaintenancePanel
 
     private static void DrawPvpSwitch(PvpCombatModule combat, bool quick)
     {
-        var rotation = combat.RotationEnabled;
-        if (ToolboxUi.Toggle(quick ? "自动循环" : "自动循环总开关", ref rotation)) combat.ToggleRotation();
+        var rotation = combat.AutomationHeld;
+        if (ToolboxUi.Toggle(quick ? "自动循环" : "自动循环总开关", ref rotation))
+        {
+#if JOURNAL
+            combat.JournalPanel(rotation ? "启动循环" : "停止循环");
+#endif
+            if (rotation) combat.StartRotation();
+            else combat.RunCommand("stop");
+        }
         ToolboxHelp.Inline(ToolboxHelp.PvpRotation);
 
-        var macro = quick ? "复制宏" : "复制总开关宏";
+        var macro = quick ? "复制宏" : "复制启动宏";
         const string window = "战斗小窗";
         var padding = 2 * ImGui.GetStyle().FramePadding.X;
         var macroWidth = ImGui.CalcTextSize(macro).X + padding + ToolboxHelp.InlineWidth;
@@ -317,13 +336,13 @@ internal static partial class MaintenancePanel
     {
         if (ImGui.Button(label))
         {
-            ImGui.SetClipboardText(PvpTargetPolicy.ToggleMacro);
+            ImGui.SetClipboardText(PvpTargetPolicy.StartMacro);
             pvpMacroCopiedUntil = Environment.TickCount64 + 2500;
         }
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(Environment.TickCount64 < pvpMacroCopiedUntil
-                ? "已复制 /ltpvp toggle。"
-                : "将 /ltpvp toggle 粘贴到游戏宏，拖到热键栏切换自动循环。开启时切回自动模式。");
+                ? "已复制 /dredgen start。"
+                : "将 /dredgen start 粘贴到游戏宏，拖到热键栏启动自动循环。重复使用不会停止。");
         ToolboxHelp.Inline(ToolboxHelp.CopyToggle);
     }
 
@@ -640,7 +659,7 @@ internal static partial class MaintenancePanel
             "收刀时也自动循环", static c => c.PvpWhileSheathed,
             static (c, value) => c.PvpWhileSheathed = value, ref pvpSheathedError);
         if (preferences.Current.PvpWhileSheathed)
-            ImGui.TextWrapped("收刀靠近敌人也可能开战。关闭总开关或用 /ltpvp off 停止。");
+            ImGui.TextWrapped("收刀靠近敌人也可能开战。可关闭自动循环总开关或输入 /dredgen stop 停止。");
     }
 
     private static void DrawPvpGuard(ToolboxPreferences preferences) =>

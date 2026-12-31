@@ -135,7 +135,7 @@ internal sealed unsafe partial class PvpCombatModule
             manager->GetActionStatus(ActionType.Action, Sge.Kardia, next.Id) != 0) return null;
         var at = ally.Position;
         var before = manager->LastUsedActionSequence;
-        var sent = manager->UseActionLocation(ActionType.Action, Sge.Kardia, next.Id, &at, 0, 0);
+        var sent = SendRotationAction(manager, ActionType.Action, Sge.Kardia, next.Id, &at);
         if (sent)
         {
             sageLinkedAt = now;

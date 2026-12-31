@@ -11,6 +11,7 @@ internal sealed unsafe partial class PvpCombatModule
     private ulong pursuitId;
     private uint pursuitZone, pursuitOwner, pursuitJob;
     private long pursuitUntil;
+    private PvpPursuitControl pursuitControl;
     private string pursuitReason = "";
 
     private bool CanTrackElixir => AutomaticOffense && !completed &&
@@ -26,9 +27,12 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (pursuitId == 0) return;
         StopElixirRoute();
+#if JOURNAL
+        journalYield = default;
+        JournalNotice("结束圣灵药追击","当前追击目标或条件已失效");
+#endif
         pursuitId = 0;
         pursuitReason = "";
-        elixirRouteRetry = 0;
     }
 
     // Runs even while the attack loop is sleeping through an animation lock.
@@ -36,9 +40,15 @@ internal sealed unsafe partial class PvpCombatModule
     private void CheckElixirPursuit(long now)
     {
         if (pursuitId == 0) return;
-        if (now >= pursuitUntil || now < failedUntil || now < holdUntil || !CanTrackElixir ||
+        if (hasSoftTarget())
+        {
+            pursuitControl.ReleaseFor(PvpPursuitInput.OtherAction, now);
+            EndElixirPursuit();
+            return;
+        }
+        if (now >= pursuitUntil || now < failedUntil || !CanTrackElixir ||
             !InPvp() || client.TerritoryType != pursuitZone || !daily.Ready || daily.Maintenance ||
-            hasSoftTarget() || condition[ConditionFlag.Casting] ||
+            condition[ConditionFlag.Casting] ||
             objects.LocalPlayer is not { Address: not 0, IsDead: false, CurrentHp: > 0, IsCasting: false } player ||
             player.EntityId != pursuitOwner || player.ClassJob.RowId != pursuitJob ||
             objects.SearchById(pursuitId) is not IPlayerCharacter
@@ -48,12 +58,26 @@ internal sealed unsafe partial class PvpCombatModule
             EndElixirPursuit();
             return;
         }
-        if (elixirGround?.Active != true) return;
-        if (ManualElixirMovement() || HoldObjectivePosition() ||
+        if (YieldPursuitMovement(ActionManager.Instance()) || pvpGround?.Active != true) return;
+        if (HoldObjectivePosition() ||
             !Preferences.Current.PvpWhileSheathed &&
                 !((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player.Address)->IsWeaponDrawn ||
             player.StatusList.Any(s => s.StatusId is 3054 or 3673 or 1345))
+        {
             StopElixirRoute();
+            return;
+        }
+        var step = PvpPursuitStep.Interrupted;
+        try { step = pvpGround.Watch(player.Position); }
+        catch (Exception ex)
+        {
+            if (Preferences.Current.PvpOffenseDiagnostics)
+                log.Debug("[圣灵药] 无法确认原路线，{Kind}。", ex.GetType().Name);
+        }
+#if JOURNAL
+        JournalRoute(step);
+#endif
+        if (!pursuitControl.Observe(step, now)) StopElixirRoute();
     }
 
     private void TrackElixir(Field f)
@@ -66,6 +90,7 @@ internal sealed unsafe partial class PvpCombatModule
         pursuitOwner = f.Player.EntityId;
         pursuitJob = f.Job;
         pursuitUntil = f.Now + (long)Math.Clamp((f.Pursuit.TotalCastTime - f.Pursuit.CurrentCastTime) * 1000 + 150, 100, 5000);
+        pursuitControl.Begin(pursuitId, pursuitOwner, pursuitZone, pursuitJob, f.Now, pursuitUntil);
         SkipElixir(ElixirCheck.Busy);
     }
 
@@ -73,6 +98,9 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (pursuitReason == reason) return;
         pursuitReason = reason;
+#if JOURNAL
+        JournalPursuit(reason,edge,remaining,clear);
+#endif
         if (Preferences.Current.PvpOffenseDiagnostics)
             log.Information("[圣灵药追击] {Reason}，距离 {Distance:F1} 米，读条剩余 {Left:F2} 秒，视线 {Clear}。",
                 reason, edge, remaining, clear);
@@ -94,7 +122,7 @@ internal sealed unsafe partial class PvpCombatModule
         {
             TracePursuit("危急保命", edge, left, clear);
             StopElixirRoute();
-            if (TryDefensiveDash(manager, player, f.Visible, f.Now, escapeOnly: true) ||
+            if (!YieldPursuitMovement(manager) && TryDefensiveDash(manager, player, f.Visible, f.Now, escapeOnly: true) ||
                 HoldForFocus(manager, player, f.Now)) return true;
             escapeRequested = true;
         }
@@ -134,22 +162,33 @@ internal sealed unsafe partial class PvpCombatModule
             state = reached ? "圣灵药追击，等待可用的打断技能。" : "已锁定喝药者，保持站位。";
             return true;
         }
-        if (cfg.PvpAutoDash && TryElixirDash(manager, player, enemy, f.Visible, f.Now, self))
+        if (YieldPursuitMovement(manager))
+        {
+            TracePursuit(pursuitControl.ReleasedFor switch
+            {
+                PvpPursuitInput.Steering => "移动按键接管",
+                PvpPursuitInput.OtherAction => "其他操作接管",
+                PvpPursuitInput.Unavailable => "无法确认输入状态",
+                _ => "路线中断或归属变化"
+            }, edge, left, clear);
+            state = "已暂让追击移动，待操作结束再检查当前读条。";
+            return true;
+        }
+        if (cfg.PvpAutoDash && pursuitControl.CanDash && TryElixirDash(manager, player, enemy, f.Visible, f.Now, self))
         {
             StopElixirRoute();
             TracePursuit("向喝药者位移", edge, left, clear);
             return true;
         }
         if (bound || waitingForTurn || !DrinkingElixir(enemy)) { StopElixirRoute(); return true; }
-        var manual = ManualElixirMovement();
-        if (manual) StopElixirRoute();
-        var walking = !manual && RunElixirRoute(enemy.Position, f.Now);
-        var reason = manual ? "手动跑动" : walking ? "地面接近" : "等待路线或位移";
+        var walking = RunElixirRoute(manager, enemy.Position, f.Now);
+        if (pursuitControl.Yielded) return true;
+        var reason = walking ? "地面接近" : "等待路线或位移";
         TracePursuit(reason, edge, left, clear);
         state = $"圣灵药追击，{reason}。";
         // Do not let an unrelated reachable enemy or wall suppress Sprint.
         // Keep the game's ordinary sprint, recast and manual-cancel checks.
-        if ((walking || manual || sprintMoving) && left > .8f && (!clear || edge > basic.Range + 3) &&
+        if ((walking || sprintMoving) && left > .8f && (!clear || edge > basic.Range + 3) &&
             SprintEnabled && SprintSafe(manager, player))
             TrySupplement(manager, player, PvpAbilityPolicy.Sprint, f.Now);
         return true;

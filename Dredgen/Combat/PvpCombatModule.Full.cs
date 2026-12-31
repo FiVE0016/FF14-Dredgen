@@ -282,15 +282,13 @@ internal sealed unsafe partial class PvpCombatModule
         if (data.GetExcelSheet<Skill>().GetRowOrDefault(plan.Action) is not { IsPvP: true } real ||
             !PrepareAttack(real, plan.Enemy == plan.Target ? plan.Enemy : 0, f.Now, out var aim)) return false;
         if (plan.Action == 29516 && HoldNinjaChain(f.Player, plan.Action)) return false;
-        if (!previewing) retryFull[plan.Action] = f.Now + 450;
         if (plan.Enemy != 0)
         {
             fullReadyAt = f.Now;
             diagnostics.Recommend(f.Now, plan.Action, plan.Enemy);
         }
         blockedAction = blockedCode = 0;
-        SubmitPlan(manager, plan, f.Visible, f.Now, aim);
-        return true;
+        return SubmitPlan(manager, plan, f.Visible, f.Now, aim);
     }
 
     private bool CanSendFull(ActionManager* manager, Field f) => AllSkills && InPvp() &&

@@ -16,7 +16,8 @@ internal static class PvpTargetPolicy
         _ => 0,
     };
 
-    internal const string ToggleMacro = "/ltpvp toggle";
+    internal const string StartMacro = "/dredgen start";
+    internal const string StopHint = "可关闭自动循环总开关或输入 /dredgen stop 停止";
 
     internal static bool Preferred(bool enabled, ulong visible, ulong candidate) =>
         enabled && visible is not (0 or 0xE0000000) && visible == candidate;
@@ -38,10 +39,14 @@ internal static class PvpTargetPolicy
     internal static bool SessionEnabled(bool wasLoggedIn, bool loggedIn, bool startEnabled, bool current) =>
         loggedIn && (wasLoggedIn ? current : startEnabled);
 
-    internal static bool? SessionSwitch(string argument, bool current) => argument.Trim().ToLowerInvariant() switch
+    internal enum SessionAction { Usage, Status, Start, Stop, StopHint }
+    internal static SessionAction SessionCommand(string argument, bool held) => argument.Trim().ToLowerInvariant() switch
     {
-        "on" => true, "off" => false, "toggle" => !current,
-        "" or "status" => current, _ => null,
+        "stop" => SessionAction.Stop,
+        "toggle" or "off" when held => SessionAction.StopHint,
+        "start" or "on" or "toggle" => SessionAction.Start,
+        "" or "status" or "off" => SessionAction.Status,
+        _ => SessionAction.Usage,
     };
 
     internal static bool MayRotate(bool enabled, bool pvp, uint territory, bool practice, bool drawn,

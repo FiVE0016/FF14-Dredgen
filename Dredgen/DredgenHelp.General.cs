@@ -29,16 +29,16 @@ internal static partial class ToolboxHelp
         ["/dredgen mouse"]);
 
     internal static readonly HelpTopic QuickPanel = new(
-        "战斗小窗", "用独立小窗切换循环、查看当前职业和常用战斗选项。",
+        "战斗小窗", "用独立小窗开启循环、查看当前职业和常用战斗选项。",
         ["点击左下角「战斗小窗」或窄窗口顶部的小窗按钮。关闭主窗口后，小窗仍可使用。",
          "小窗始终跟随实际职业。点击「打开详细设置」回到主窗口，两处共用同一套设置。"],
         Commands: ["/dredgen quick"]);
 
     internal static readonly HelpTopic CopyToggle = new(
-        "复制总开关宏", "复制切换自动循环的命令，方便制作热键。",
+        "复制启动宏", "复制启动自动循环的命令，方便制作热键。",
         ["点击主窗口底部的复制按钮或小窗的「复制宏」，把剪贴板内容粘贴进一个游戏宏。",
-         "把宏拖到热键栏。执行一次切换一次，复制本身不会开关循环。"],
-        "只改变本次运行的开关状态，进入新场景仍按场景规则处理。", ["/ltpvp toggle"]);
+         "把宏拖到热键栏。重复按宏不会关闭循环。要停止循环，请关闭自动循环总开关或输入 /dredgen stop。"],
+        "启动和停止命令不改保存的设置。", ["/dredgen start", "/dredgen stop"]);
 
     internal static readonly HelpTopic JobPreview = new(
         "查看职业设置", "预览和编辑其他职业的专属选项，不需要切换游戏中的职业。",

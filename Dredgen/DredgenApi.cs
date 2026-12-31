@@ -27,7 +27,7 @@ internal sealed class DredgenApi : IDisposable
     private int Read()
     {
         var c = combat.Preferences.Current;
-        return Pack(combat.RotationEnabled, c.PvpRadar, c.PvpTacticalHud, c.PvpPreferSelected, c.PauseBossTargetInPvp)
+        return Pack(combat.AutomationHeld, c.PvpRadar, c.PvpTacticalHud, c.PvpPreferSelected, c.PauseBossTargetInPvp)
             | (combat.QuickOpen ? 32 : 0);
     }
 
@@ -41,8 +41,7 @@ internal sealed class DredgenApi : IDisposable
         switch (key)
         {
             case "rotation":
-                if (combat.RotationEnabled != value) combat.ToggleRotation();
-                return true;
+                return combat.SetFromIpc(value);
             case "radar":
                 combat.Preferences.Update(c => c.PvpRadar = value);
                 return true;

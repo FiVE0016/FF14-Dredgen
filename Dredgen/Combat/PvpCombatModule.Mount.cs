@@ -135,13 +135,16 @@ internal sealed unsafe partial class PvpCombatModule
         submitting = true;
         try
         {
-            var accepted = manager->UseAction(type, id, NoMountTarget);
+            var accepted = SendRotationAction(manager, type, id, NoMountTarget);
             if (ProtectRide) ride.Request(now, false, accepted);
             travel.Submitted(now, accepted);
             statsDirty = true;
             restWindow.Reset();
             sprintWindow.Clear();
             state = accepted ? "已提交骑乘，等待确认。" : "骑乘未受理，稍后重试。";
+#if JOURNAL
+            JournalNotice("自动骑乘",accepted ? "本地受理，等待骑乘" : "本地未受理");
+#endif
             return true;
         }
         finally { submitting = false; }

@@ -16,6 +16,15 @@ internal sealed unsafe partial class PvpCombatModule
     private bool directAutomatic;
     private bool ProtectRide => Preferences.Current.PvpMountProtection;
 
+    internal static string? ActionOwner(ActionType type, uint id)
+    {
+#if JOURNAL
+        return PluginActionScope.Match((uint)type, id);
+#else
+        return null;
+#endif
+    }
+
     internal static bool RideAction(ActionType type, uint id) => type switch
     {
         ActionType.Mount => id != 0,
@@ -46,7 +55,8 @@ internal sealed unsafe partial class PvpCombatModule
         if (!result.HasValue || !Preferences.Current.PvpMountDiagnostics || now < nextLog && before == after) return;
         nextLog = now + 350;
         log.Information("[骑乘保护] {Origin} {Type} {Id}，本地返回 {Accepted}，请求序号 {Sequence}，原生排队 {Queued}。{Queue}。",
-            submitting ? "德瑞捷自动提交" : "手动或外部输入", dismount ? "跳下" : type.ToString(), id, result.Value,
+            ActionOwner(type, id) ?? (submitting ? "德瑞捷自动提交" : "手动或外部输入"),
+            dismount ? "跳下" : type.ToString(), id, result.Value,
             before == after ? "未变化" : after.ToString(), manager->ActionQueued, mountQueue.Inspect(pi, now).ToString());
     }
 
@@ -163,11 +173,28 @@ internal sealed unsafe partial class PvpCombatModule
     // inject an automatic spell into the queue reserved for manual input.
     private bool SendAutomatic(ActionManager* manager, uint action, ulong target)
     {
-        if (!directAutomatic) return manager->UseAction(ActionType.Action, action, target);
+        if (!directAutomatic) return SendRotationAction(manager, ActionType.Action, action, target);
         if (ActionManager.MemberFunctionPointers.UseActionLocation == null ||
             ActionManager.MemberFunctionPointers.GetExtraParamForSummonAction == null) return false;
         var point = Vector3.Zero;
         var extra = ActionManager.GetExtraParamForSummonAction(action);
-        return manager->UseActionLocation(ActionType.Action, action, target, &point, extra, 0);
+        return SendRotationAction(manager, ActionType.Action, action, target, &point, extra);
+    }
+
+    // Restrict provenance to the native call itself. A one-key request and
+    // the user's assisted dash must not acquire the automatic rotation tag.
+    private bool SendRotationAction(ActionManager* manager, ActionType type, uint id, ulong target,
+        Vector3* point = null, uint extra = 0)
+    {
+        bool Send() => point == null ? manager->UseAction(type, id, target) :
+            manager->UseActionLocation(type, id, target, point, extra, 0);
+#if JOURNAL
+        if (submitting && !pressed)
+        {
+            using var scope = PluginActionScope.Enter((uint)type, id);
+            return Send();
+        }
+#endif
+        return Send();
     }
 }

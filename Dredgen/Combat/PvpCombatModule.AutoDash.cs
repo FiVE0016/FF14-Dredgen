@@ -88,7 +88,7 @@ internal sealed unsafe partial class PvpCombatModule
         if (HoldRiskyDash(player, enemy, plan.Action, Edge(player, enemy), Environment.TickCount64)) return null;
         if (!GuardianLinkFor(player, plan.Action, true).Allows(player.Position, pos,
                 player.HitboxRadius + enemy.HitboxRadius)) return null;
-        return manager->UseActionLocation(ActionType.Action, plan.Action, plan.Target, &pos, 0, 0);
+        return SendRotationAction(manager, ActionType.Action, plan.Action, plan.Target, &pos);
     }
 
     private bool TryDefensiveDash(ActionManager* manager, IPlayerCharacter player, ulong visible, long now,
@@ -152,10 +152,11 @@ internal sealed unsafe partial class PvpCombatModule
             {
                 // A successful request alone is not proof of an anchor. Require
                 // the actual return transformation and an observed recent start.
-                if (Dash.HasTarget(visible) && !IsDashEnemy(player, visible) || departure.Return != id || departure.Owner != player.EntityId ||
-                    departure.Zone != client.TerritoryType || !options.CanReturn(departure.At, now) ||
+                if (Dash.HasTarget(visible) && !IsDashEnemy(player, visible) ||
+                    !departure.Allows(id, player.EntityId, client.TerritoryType, job, options, now) ||
                     !Dash.Safer(origin, departure.Position, enemies, gain) ||
-                    !TryPvpGround(origin, departure.Position, spec.Range, out landing)) continue;
+                    !TryPvpGround(origin, departure.Position, spec.Range, out landing) ||
+                    Vector3.DistanceSquared(landing, departure.Position) > 1) continue;
                 target = NoDashTarget;
             }
             else
@@ -242,21 +243,35 @@ internal sealed unsafe partial class PvpCombatModule
 
     private bool SubmitMove(ActionManager* manager, IPlayerCharacter player, Skill row, ulong target,
         Vector3 origin, Vector3 landing, long now, PvpDashSettings options,
-        bool advance, string purpose, bool focused, bool retreat, PvpTargetRetry.Aim aim = default)
+        bool advance, string purpose, bool focused, bool retreat, PvpTargetRetry.Aim aim = default, bool pursuing = false)
     {
         var id = row.RowId;
         var spec = PvpDisplacementCatalog.Get(id);
         if (!TravelAllowsSubmission(manager, id)) return true;
+        if (pursuing && !pursuitControl.TakeDash()) return true;
         submitting = true;
         try
         {
             var before = manager->LastUsedActionSequence;
             var at = Environment.TickCount64;
+            var owner = player.EntityId;
+            var zone = client.TerritoryType;
+            var job = player.ClassJob.RowId;
+            if (spec.Kind == Kind.Return)
+            {
+                if (!departure.Allows(id, owner, zone, job, options, at)) return true;
+                // Consume before calling out. A local failure or missing reply is not permission to retry.
+                departure = default;
+            }
+            if (id is 29550 or 41506) departure = default;
             var position = spec.Kind is Kind.Forward or Kind.Backward ? origin :
                 spec.Kind == Kind.Backstep && objects.SearchById(target) is { } anchor ? anchor.Position : landing;
             // Never supply the predicted origin as a player-selected destination.
             var accepted = spec.Kind == Kind.Return ? SendAutomatic(manager, id, NoDashTarget) :
-                manager->UseActionLocation(ActionType.Action, id, target, &position, 0, 0);
+                SendRotationAction(manager, ActionType.Action, id, target, &position);
+            if (id is 29550 or 41506)
+                departure = PvpDashOrigin.Request(id, owner, zone, job, origin, at,
+                    AutomaticOffense && owner == statsOwner && zone == statsZone, accepted, before, manager->LastUsedActionSequence);
             if (Preferences.Current.PvpOffenseDiagnostics)
                 log.Information("[进攻判断] 自动位移 {Action}，用途 {Purpose}，体力 {Hp}%，集火 {Focused}，撤离提示 {Retreat}，本地受理 {Accepted}，请求序号 {Before} → {After}。游戏确认另计。",
                     id, purpose, Health(player), focused, retreat, accepted, before, manager->LastUsedActionSequence);
@@ -266,10 +281,13 @@ internal sealed unsafe partial class PvpCombatModule
             nextTick = now + 200;
             retryFull[id] = now + 1500;
             var victim = spec.EnemyTargeted ? target : 0;
+#if JOURNAL
+            JournalMove(id,origin,landing,advance,pursuing,focused,retreat,accepted);
+#endif
             if (RecordAttempt(manager, id, now, before, accepted, victim, at, row.TargetArea, aim))
             {
                 if (PvpManualGuardPolicy.Sent(accepted, before, manager->LastUsedActionSequence))
-                    RememberDeparture(id, player, origin, at);
+                    ObserveGuardianRequest(id, player, at);
                 ++submitted;
                 nextMove = now + (advance ? options.DamageIntervalMs : options.DefenseIntervalMs);
                 retryFull[id] = Math.Min(retryFull[id], nextMove);

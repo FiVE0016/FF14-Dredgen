@@ -203,12 +203,12 @@ internal sealed unsafe partial class PvpCombatModule
         submitting = true;
         try
         {
-            nextTick = now + 200;
             var before = manager->LastUsedActionSequence;
             var requestAt = Environment.TickCount64;
             var sent = aid != 0 ? SendSelectedAid(manager, action, aid) :
                 SendAutomatic(manager, action, target);
-            if (sent == null) return true;
+            if (sent == null) return !MayScanAfterVeto(manager, aid, before);
+            nextTick = now + 200;
             if (!RecordAttempt(manager, action, now, before, sent.Value, enemy != 0 ? enemy : contact, requestAt, aim: aim))
             {
                 nextSupplement[action] = now + 500;

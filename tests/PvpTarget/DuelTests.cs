@@ -80,26 +80,26 @@ internal static class DuelTests
             enabled = scene.Observe(zone, match, duel) ?? enabled;
 
         check(!Observe(default) && !scene.Started, "Entering the Den does not start dummy practice");
-        enabled = SessionSwitch("on", enabled) == true;
+        enabled = SessionCommand("on", enabled) == SessionAction.Start;
         check(Observe(default) && !Observe(Ring), "Manual practice persists until entering the duel area");
         check(!Observe(Countdown) && !scene.Started && Observe(Active) && scene.Started,
             "Duel starts on the first attackable frame, not the invitation or countdown");
-        enabled = SessionSwitch("toggle", enabled) == true;
-        check(!Observe(Active) && !Observe(Countdown) && !scene.Duel.CanFight && scene.Started &&
-            !Observe(Active), "A manual pause survives temporary loss of attackability in the same duel");
+        check(SessionCommand("toggle", enabled) == SessionAction.StopHint &&
+            Observe(Active) && Observe(Countdown) && !scene.Duel.CanFight && scene.Started &&
+            Observe(Active), "a temporary loss of attackability retains the same duel and ignores legacy toggle");
         check(!Observe(Countdown with { Opponent = Other }) && !scene.Started &&
             Observe(Active with { Opponent = Other }) && scene.Duel.Opponent == Other,
             "New opponent in the same zone gets a fresh start after the countdown");
         check(!Observe(Ring) && !scene.Started && scene.Duel.BlocksPractice && !Observe(default),
             "Ending a duel never automatically resumes dummy attacks");
-        enabled = SessionSwitch("on", enabled) == true;
+        enabled = SessionCommand("on", enabled) == SessionAction.Start;
         check(Observe(default) && !scene.Duel.BlocksPractice && Eligible(Den, false, Dummy, Wood, scene.Duel),
             "Manual practice can resume outside the ring");
         check(Observe(Active) && !Observe(default), "Direct transition from live duel to outside the ring stops rotation");
         check(!Observe(default, 431) && Observe(default, 431, true), "Regular PvP starts when the match becomes ready");
-        enabled = SessionSwitch("off", enabled) == true;
-        check(!Observe(default, 431, true) && !Observe(default, 0) && !Observe(default, 431, true),
-            "Repeated match observations and a transient zone gap respect manual off");
+        check(SessionCommand("off", enabled) == SessionAction.StopHint &&
+            Observe(default, 431, true) && Observe(default, 0) && Observe(default, 431, true),
+            "repeated observations, legacy off and a zone gap leave a running match intact");
         check(Observe(default, 1032, true) && !Observe(default), "A new match starts once and returning to the Den stops");
         scene.Reset();
         check(Observe(Active) && scene.Started, "Loading into an already active duel works without a countdown");

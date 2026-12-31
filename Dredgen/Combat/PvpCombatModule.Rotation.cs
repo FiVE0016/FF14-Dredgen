@@ -86,20 +86,21 @@ internal sealed unsafe partial class PvpCombatModule
             scene.Reset();
             distanceLens = null;
             ResetMapFrame();
-            var desired = Mode == PvpControlMode.Automatic && SessionEnabled(wasLoggedIn, loggedIn, Preferences.Current.PvpStartEnabled, RotationEnabled);
+            initialLogin = loggedIn;
             wasLoggedIn = loggedIn;
-            if (desired != RotationEnabled) ToggleRotation();
+            if (!loggedIn) ResetControl();
         }
         var now = Environment.TickCount64;
         try
         {
+            if (!RefreshSession()) scene.Reset();
             CheckElixirPursuit(now);
             RefreshRide(now);
             SampleWhiteMage(now);
             SampleCastSafety(now);
         }
-        catch (Exception ex) { Report(ex); return; }
-        if (loggedIn)
+        catch (Exception ex) { EndElixirPursuit(); Report(ex); return; }
+        if (loggedIn && session.SameOwner(SessionActor))
         {
             try { RefreshScene(now); }
             catch (Exception ex) { ResetMapFrame(); Report(ex); return; }
@@ -113,6 +114,9 @@ internal sealed unsafe partial class PvpCombatModule
         RefreshRadarAudio();
         UpdateLimitSound(now);
         RefreshAwareness(now);
+#if JOURNAL
+        JournalSample(now);
+#endif
         if (defenseQueued)
         {
             try { DrainExecutionDefense(now); }
@@ -257,6 +261,10 @@ internal sealed unsafe partial class PvpCombatModule
             if (!MayRotate(Driving, client.IsPvP, client.TerritoryType, practice, drawn,
                     casting, manager->ActionQueued, locked, guarding, now < holdUntil, config.PvpWhileSheathed, scene.Duel))
             {
+#if JOURNAL
+                JournalPause(guarding ? "防御中" : casting ? "咏唱中" : pausedBySheath ? "收刀暂停" :
+                    now < holdUntil ? "输入保护期" : locked ? "动作锁定" : "技能队列或场景限制");
+#endif
                 SkipElixir(ElixirCheck.Busy);
                 SprintWait(guarding ? SprintBlock.Guard : casting ? SprintBlock.Cast :
                     manager->ActionQueued ? SprintBlock.Queue : locked ? SprintBlock.Lock :
@@ -277,6 +285,9 @@ internal sealed unsafe partial class PvpCombatModule
             }
             if (stats.Waiting(now, manager->LastHandledActionSequence))
             {
+#if JOURNAL
+                JournalPause("等待上次技能回执");
+#endif
                 if (statsOwner != 0) diagnostics.Wait(RotationCheck.Reply);
                 SkipElixir(ElixirCheck.Busy);
                 sprintWindow.Reset();
@@ -285,6 +296,9 @@ internal sealed unsafe partial class PvpCombatModule
                 return;
             }
             var job = player.ClassJob.RowId;
+#if JOURNAL
+            JournalPause("");
+#endif
             rotationOffset = Preferences.Current.RotationOffsetFor(job, RadarBasicRange(job));
             try { Rotate(manager, player, now); }
             finally { rotationOffset = 0; }
@@ -627,24 +641,23 @@ internal sealed unsafe partial class PvpCombatModule
             BasicRotation(manager, player, visible, now);
     }
 
-    private void SubmitPlan(ActionManager* manager, Plan plan, ulong visible, long now,
+    private bool SubmitPlan(ActionManager* manager, Plan plan, ulong visible, long now,
         PvpTargetRetry.Aim? prepared = null)
     {
-        if (!DuelTargetValid(plan.Enemy)) return;
+        if (!DuelTargetValid(plan.Enemy)) return true;
         if (data.GetExcelSheet<Skill>().GetRowOrDefault(plan.Action) is not { IsPvP: true } row)
         {
             ++diagnostics.InvalidPlans;
-            return;
+            return false;
         }
-        if (ObjectiveBlocksDash(plan.Action, affectsPosition: row.AffectsPosition)) return;
+        if (ObjectiveBlocksDash(plan.Action, affectsPosition: row.AffectsPosition)) return false;
         var aim = prepared.GetValueOrDefault();
-        if (!prepared.HasValue && !PrepareAttack(row, plan.Enemy == plan.Target ? plan.Enemy : 0, now, out aim)) return;
-        if (PvpWhiteMagePolicy.Aid(plan.Action) && !PrepareWhiteMageAid(row, plan.Target, out aim)) return;
-        if (!TravelAllowsSubmission(manager, plan.Action)) return;
+        if (!prepared.HasValue && !PrepareAttack(row, plan.Enemy == plan.Target ? plan.Enemy : 0, now, out aim)) return false;
+        if (PvpWhiteMagePolicy.Aid(plan.Action) && !PrepareWhiteMageAid(row, plan.Target, out aim)) return false;
+        if (!TravelAllowsSubmission(manager, plan.Action)) return true;
         submitting = true;
         try
         {
-            nextTick = now + 200;
             var before = manager->LastUsedActionSequence;
             var requestAt = Environment.TickCount64;
             var sent = PvpDisplacementCatalog.Get(plan.Action).EnemyTargeted ? SendEnemyDash(manager, plan, visible) :
@@ -654,16 +667,22 @@ internal sealed unsafe partial class PvpCombatModule
                 SendAutomatic(manager, plan.Action, plan.Target);
             if (sent == null)
             {
+#if JOURNAL
+                JournalCheck(plan.Action,0,"提交前目标或技能状态已变化");
+#endif
                 state = "目标或技能状态已变化，等待重新检查。";
-                return;
+                return !MayScanAfterVeto(manager, visible, before);
             }
+            nextTick = now + 200;
+            if (prepared.HasValue) retryFull[plan.Action] = now + (sent.Value ? 450 : 800);
             if (!RecordAttempt(manager, plan.Action, now, before, sent.Value, plan.Enemy, requestAt, aim: aim))
             {
                 rejectedAction = plan.Action;
                 retryRejected = now + 800;
-                Blocked(plan.Action, 0, "技能提交被拒绝");
+                Blocked(plan.Action, 0, before != manager->LastUsedActionSequence || manager->ActionQueued ?
+                    "请求归属未确认，等待游戏状态稳定" : "技能提交被拒绝");
                 DescribeBlock(now);
-                return;
+                return true;
             }
             lastCast = now;
             if (plan.Action == Mch.Bio && sent.Value && manager->LastUsedActionSequence != before &&
@@ -716,7 +735,14 @@ internal sealed unsafe partial class PvpCombatModule
             ObserveFocusedCast(plan, now);
             if (visible == 0 && plan.Target == plan.Enemy) ObserveEmptyCast(plan.Action, true);
             state = "自动循环中。";
+            return true;
         }
         finally { submitting = false; }
     }
+
+    private bool MayScanAfterVeto(ActionManager* manager, ulong visible, ushort before) =>
+        PvpControl.MayScanNext(null, AutomaticOffense && Driving && !completed,
+            visibleTarget() == visible && !hasSoftTarget() && InPvp() && Environment.TickCount64 >= holdUntil,
+            manager->ActionQueued || manager->AreaTargetingActionId != 0 || manager->AnimationLock > 0,
+            before, manager->LastUsedActionSequence);
 }

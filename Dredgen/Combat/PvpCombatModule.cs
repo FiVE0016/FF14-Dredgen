@@ -19,6 +19,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     private readonly IDalamudPluginInterface pi;
     private readonly IFramework framework;
     private readonly IClientState client;
+    private readonly IPlayerState identity;
     private readonly ICondition condition;
     private readonly IObjectTable objects;
     private readonly IPartyList party;
@@ -64,13 +65,14 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     internal PvpCombatModule(ToolboxPreferences preferences, DailyStartup daily, IDalamudPluginInterface pi,
         IFramework framework, IClientState client, ICondition condition, IObjectTable objects, ITargetManager targets, IPartyList party,
         IDataManager data, ICommandManager commands, IChatGui chat, IPluginLog log, IDutyState duties,
-        IGameInteropProvider interop, IGameGui gameGui, ISigScanner scanner, Func<bool> ready)
+        IGameInteropProvider interop, IGameGui gameGui, ISigScanner scanner, IPlayerState identity, Func<bool> ready)
     {
         Preferences = preferences;
         this.daily = daily;
         this.pi = pi;
         this.framework = framework;
         this.client = client;
+        this.identity = identity;
         this.condition = condition;
         this.objects = objects;
         this.party = party;
@@ -90,10 +92,13 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         this.scanner = scanner;
         rejectObserver = new(pi, reply => QueueReply(reply), QueueEffectConfirmation);
         if (!commands.AddHandler(Command, new CommandInfo(OnCommand)
-            { AllowedInMacros = true, HelpMessage = "PvP 自动循环总开关。热键栏宏 /ltpvp toggle，另支持 on / off / status / stats。" }))
+            { AllowedInMacros = true, HelpMessage = "PvP 自动循环。/ltpvp on 开启，/ltpvp stop 停止，status 查看状态，stats 查看统计。" }))
             throw new InvalidOperationException("命令 /ltpvp 已占用。");
         wasLoggedIn = client.IsLoggedIn;
-        RotationEnabled = Mode == PvpControlMode.Automatic && SessionEnabled(false, wasLoggedIn, preferences.Current.PvpStartEnabled, false);
+        var initial = SessionActor;
+        if (Mode == PvpControlMode.Automatic && wasLoggedIn && preferences.Current.PvpStartEnabled)
+            session.Observe(initial, true);
+        RotationEnabled = session.Active(initial);
         if (RotationEnabled) state = "等待检查 PvP 连击。";
         var options = preferences.Current;
         log.Information("[机工士] 工具链快速推进 {Advance}，仅毒菌允许借防御推进 {Guard}，只对自动循环生效。",
@@ -134,7 +139,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             preferences.Current.PvpGuardThreshold);
         log.Information("[斩杀自救] 魔弹点名 {Spite}，天诛点名 {Ninja}，忍者锁定预防 {Preheal}，自动防御 {Guard}，自动自愈 {Heal}。仅自动循环生效。",
             options.PvpSpiteDefense, options.PvpNinjaDefense, options.PvpNinjaPreheal, options.PvpAutoGuard, options.PvpAutoRecuperate);
-        log.Information("[PvP] 机工士自动使用全部攻击技能 {All}，收刀时也自动循环 {Sheathed}，总开关宏 /ltpvp toggle。",
+        log.Information("[PvP] 机工士自动使用全部攻击技能 {All}，收刀时也自动循环 {Sheathed}，可用总开关或 /dredgen stop 停止。",
             preferences.Current.PvpMachinistAllAttacks, preferences.Current.PvpWhileSheathed);
         log.Information("[PvP] 可骑乘地图自动骑乘 {Enabled}，骑乘保护 {Protection}，骑乘诊断 {Diagnostics}，敌人和可攻击资源共用自动坐骑范围 {RangeMode}。",
             options.PvpSealRockMount, options.PvpMountProtection, options.PvpMountDiagnostics, options.PvpDistances.MountMode);
@@ -163,15 +168,15 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             preferences.Current.PvpMovingSight, preferences.Current.PvpArrivalPriority, preferences.Current.PvpExecute);
     }
 
-    internal void ToggleRotation()
+    private void ApplyRotation(bool enabled)
     {
-        if (disposed) return;
-        if (!RotationEnabled && Mode != PvpControlMode.Automatic)
-        {
-            SelectControl(PvpControlMode.Automatic);
-            return;
-        }
-        RotationEnabled = !RotationEnabled;
+        if (disposed || RotationEnabled == enabled) return;
+        RotationEnabled = enabled;
+#if JOURNAL
+        JournalNotice("自动循环",enabled ? "开始出招" : AutomationHeld ? "等待适用场景" : "停止出招");
+#endif
+        departure = default;
+        if (!RotationEnabled) EndElixirPursuit();
         if (!RotationEnabled) ResetAwareness();
         ResetWarrior();
         ResetFullRotation();
@@ -184,34 +189,20 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         nextTick = 0;
         rejectedAction = 0;
         retryRejected = 0;
-        state = RotationEnabled ? "等待检查 PvP 连击。" : "自动循环已停止。";
-        log.Information("[PvP] 自动循环已{Mode}。", RotationEnabled ? "开启" : "关闭");
+        state = RotationEnabled ? "等待检查 PvP 连击。" : AutomationHeld ? "等待适用的 PvP 场景。" : "自动循环已停止。";
+        log.Information("[PvP] 自动循环已{Mode}。", RotationEnabled ? "开启" : AutomationHeld ? "暂停出招" : "关闭");
     }
 
     private void OnCommand(string command, string args)
     {
         var arg = args.Trim();
         if (arg.Equals("combo", StringComparison.OrdinalIgnoreCase)) { RequestCombo(); return; }
-        if (arg.Equals("status", StringComparison.OrdinalIgnoreCase) && Mode != PvpControlMode.Automatic)
-        {
-            chat.Print($"DREDGEN　{PvpControl.Describe(Mode)}。{ComboHint} {WrathPauseStatus}");
-            return;
-        }
         if (arg.Equals("stats", StringComparison.OrdinalIgnoreCase))
         {
             foreach (var line in MatchReport.Split(Environment.NewLine)) chat.Print(line);
             return;
         }
-        if (SessionSwitch(arg, RotationEnabled) is not { } requested)
-        {
-            chat.Print("用法 /ltpvp on | off | toggle | status | stats");
-            return;
-        }
-        if (requested != RotationEnabled) ToggleRotation();
-        var mode = Preferences.Current.PvpWhileSheathed ? "收刀也输出" : "收刀暂停";
-        var summary = RotationEnabled ? $"PvP 自动循环已开启，{mode}。" : "PvP 自动循环已关闭。";
-        chat.Print(arg.Length == 0 || arg.Equals("status", StringComparison.OrdinalIgnoreCase)
-            ? summary + "进入狼狱或单挑结束时关闭，进入对局或单挑开始时开启。" + Status : summary);
+        RunCommand(arg);
     }
 
     private bool InPvp() => client.IsLoggedIn && client.IsPvP && client.TerritoryType != 0 &&
@@ -682,6 +673,9 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             if (audit && result != null && weights.Changed(best, preferCurrent))
                 weightChange = new(actual, best.Id, weights.BaselineJob, result.ClassJob.RowId,
                     weights.Baseline.Hp, best.Hp, weights.Baseline.Threat, best.Threat);
+#if JOURNAL
+            if (automatic && !probe && result != null) JournalCandidate(actual,result,best,preferCurrent,false);
+#endif
             return result;
         }
         // A probe doesn't authorize a turn or cast. The actual recommendation
@@ -693,6 +687,9 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         if (retry == 0 && automatic)
             retry = manager->GetActionStatus(ActionType.Action, skill.RowId, turn.GameObjectId, false, false);
         selectionFailure = retry;
+#if JOURNAL
+        if (automatic && retry == 0) JournalCandidate(actual,turn,turnRank,preferCurrent,true);
+#endif
         return retry == 0 ? turn : null;
     }
 
@@ -859,6 +856,9 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         state = "PvP 选敌暂时不可用，保留游戏原操作。";
         if (Environment.TickCount64 < nextReport) return;
         nextReport = Environment.TickCount64 + 15000;
+#if JOURNAL
+        JournalNotice("战斗检查异常","本轮已让出，等待重新核实",true);
+#endif
         log.Warning("[PvP] 选敌暂停。{Error}", DiagnosticPrivacy.Error(ex));
     }
 

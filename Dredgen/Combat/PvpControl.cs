@@ -3,6 +3,49 @@ namespace LocalToolkit;
 // Zero keeps the saved startup and territory policy of existing installations.
 public enum PvpControlMode { Automatic, OneKey, Recommend, Off }
 
+// Scene restrictions suspend live actions. Only a stop command releases
+// the user's running session, including while the owner is unavailable.
+internal struct PvpRunSession(bool stopped)
+{
+    internal bool Stopped { get; private set; } = stopped;
+    internal bool Requested { get; private set; }
+    private bool suspended;
+    private bool blockAutoStart = stopped;
+    private ulong owner;
+    internal bool SameOwner(ulong id) => id is not (0 or ulong.MaxValue) && (owner == 0 || id == owner);
+    internal bool Active(ulong id) => !Stopped && Requested && !suspended && SameOwner(id) && owner != 0;
+    internal bool AcceptIpc(bool enable, ulong id) => enable ? !blockAutoStart && SameOwner(id) : !Requested;
+
+    internal bool Select(bool automatic, ulong id)
+    {
+        if (Requested) return false;
+        Stopped = false;
+        if (automatic) blockAutoStart = false;
+        suspended = false;
+        owner = !automatic || id is 0 or ulong.MaxValue ? 0 : id;
+        Requested = automatic;
+        return true;
+    }
+
+    internal void Stop(PvpControl control)
+    {
+        Stopped = true;
+        blockAutoStart = true;
+        Requested = false;
+        suspended = false;
+        owner = 0;
+        control.Clear();
+    }
+
+    internal void Observe(ulong id, bool? scene = null)
+    {
+        if (blockAutoStart || !SameOwner(id)) return;
+        if (scene == true) Requested = true;
+        if (scene.HasValue) suspended = !scene.Value;
+        if (Requested) owner = id;
+    }
+}
+
 internal sealed class PvpControl
 {
     private readonly record struct Request(long Time, uint Zone, uint Owner, uint Job, ulong Visible, uint Duel);
@@ -22,6 +65,12 @@ internal sealed class PvpControl
 
     internal bool Pending => pending.HasValue;
     private bool available;
+
+    // A null result is the explicit pre-call veto returned by guarded
+    // helpers. Even a false native result consumes the current decision.
+    internal static bool MayScanNext(bool? result, bool automatic, bool unchanged, bool occupied,
+        ushort before, ushort after) =>
+        !result.HasValue && automatic && unchanged && !occupied && before == after;
 
     internal void Clear()
     {

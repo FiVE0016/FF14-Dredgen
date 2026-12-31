@@ -87,6 +87,6 @@ internal sealed unsafe partial class PvpCombatModule
         if (ActionManager.MemberFunctionPointers.UseActionLocation == null)
             return SendAutomatic(manager, id, target);
         var position = ally.Position;
-        return manager->UseActionLocation(ActionType.Action, id, target, &position, 0, 0);
+        return SendRotationAction(manager, ActionType.Action, id, target, &position);
     }
 }

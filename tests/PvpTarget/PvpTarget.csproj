@@ -26,6 +26,9 @@
     <Compile Include="../../Dredgen/Combat/PvpExecutionDefense.cs" Link="PvpExecutionDefense.cs" />
     <Compile Include="../../Dredgen/Combat/PvpCadence.cs" Link="PvpCadence.cs" />
     <Compile Include="../../Dredgen/Combat/PvpAwareness.cs" Link="PvpAwareness.cs" />
+    <Compile Include="../../Dredgen/Combat/PvpPursuitRoute.cs" Link="PvpPursuitRoute.cs" />
+    <Compile Include="../../Dredgen/Combat/PvpMovementControl.cs" Link="PvpMovementControl.cs" />
+    <Compile Include="../../NavigationPolicy.cs" Link="NavigationPolicy.cs" />
     <Compile Include="../../Dredgen/Combat/PvpRadarAlert.cs" Link="PvpRadarAlert.cs" />
     <Compile Include="../../Dredgen/Combat/PvpDamageReview*.cs" />
     <Compile Include="../../Dredgen/Combat/PvpAttackRange.cs" Link="PvpAttackRange.cs" />

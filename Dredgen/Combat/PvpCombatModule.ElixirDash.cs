@@ -151,8 +151,7 @@ internal sealed unsafe partial class PvpCombatModule
         else if (spec.Kind == Kind.Return)
         {
             target = NoDashTarget;
-            if (departure.Return != id || departure.Owner != player.EntityId || departure.Zone != client.TerritoryType ||
-                !options.CanReturn(departure.At, now) ||
+            if (!departure.Allows(id, player.EntityId, client.TerritoryType, job, options, now) ||
                 !TryPvpGround(origin, departure.Position, spec.Range, out landing) ||
                 Vector3.DistanceSquared(landing, departure.Position) > 1) return false;
             landing = departure.Position;
@@ -184,9 +183,10 @@ internal sealed unsafe partial class PvpCombatModule
         if (!direct && (!PvpElixirDash.CanClose(origin, landing, drinker.Position, c.Radii, reach, c.SecondsLeft) ||
             !GroundLineClear(landing, drinker.Position))) return false;
         StopElixirRoute();
-        if (!DrinkingElixir(drinker) || !DashReady(manager, player, visible, now)) return false;
+        if (!DrinkingElixir(drinker) || !DashReady(manager, player, visible, now) ||
+            YieldPursuitMovement(manager)) return false;
         return SubmitMove(manager, player, row, target, origin, landing, now, options,
-            true, "打断圣灵药", false, false, aim);
+            true, "打断圣灵药", false, false, aim, pursuing: true);
     }
 
     private bool ElixirPoint(ElixirDashContext c, PvpDisplacementSpec spec, uint id, out Vector3 landing)

@@ -152,8 +152,9 @@ internal sealed class PvpAwareness
 
     internal static Vector3? MeshPoint(Vector3 floor, bool layered, Func<Vector2, Vector3?>? nav,
         Func<Vector3, Vector3, Vector3?>? precise, Func<Vector3, float, float, Vector3?>? vna,
-        Func<Vector3, float, float, Vector3?>? realm)
+        Func<Vector3, float, float, Vector3?>? realm, Func<Vector3, float, float, Vector3?>? sparrow = null)
     {
+        if (sparrow?.Invoke(floor, .6f, .7f) is { } local && SameFloor(floor, local)) return local;
         // A 2D projection can land on a bridge. Use the actual 3D floor instead.
         if (!layered && nav?.Invoke(new(floor.X, floor.Z)) is { } point && SameFloor(floor, point)) return point;
         if (precise?.Invoke(floor, new(.6f, .7f, .6f)) is { } fixedY && SameFloor(floor, fixedY)) return fixedY;

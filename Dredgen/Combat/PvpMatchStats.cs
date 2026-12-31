@@ -71,6 +71,15 @@ internal sealed partial class PvpMatchStats
         supplementRejection is { } reply && reply.Action == action
             ? Math.Min(normalReadyAt, reply.At + 500) : normalReadyAt;
 
+    // A false return plus a changed sequence or an occupied queue does not
+    // establish ownership. Keep it unknown, never attach a foreign receipt.
+    internal void Uncertain(long now, uint action)
+    {
+        if (!rows.TryGetValue(action, out var row)) rows[action] = row = new();
+        ++row.Attempts;
+        nextAuto = Math.Max(nextAuto, now + (action == PvpMachinistPolicy.Spite ? 2400 : 1100));
+    }
+
     internal void Submit(long now, uint action, uint sequence, bool accepted, PvpTargetRetry.Aim aim = default)
     {
         if (action == PvpAbilityPolicy.Recuperate) urgentHealAt = null;
@@ -84,7 +93,7 @@ internal sealed partial class PvpMatchStats
         if (!accepted)
         {
             ++row.LocalRejects;
-            nextAuto = Math.Max(nextAuto, now + 300);
+            nextAuto = Math.Max(nextAuto, now + 200);
             return;
         }
         // Keep the normal poll interval once the actual effect arrives. Short
@@ -240,7 +249,7 @@ internal sealed partial class PvpMatchStats
             {
                 if (id == 39186) special.Remove(id);
                 ++row.ServerRejects;
-                if (current && e.Error is 562 or 566 && e.Sequence != 0 && PvpWhiteMagePolicy.Aid(id) &&
+                if (current && e.Error is 562 or 563 or 564 or 566 && e.Sequence != 0 && PvpWhiteMagePolicy.Aid(id) &&
                     request.Aim.Target is not (0 or 0xE0000000) && request.Aim.Range > 0)
                     AidRecheckAt = e.At + 300;
                 // Guard can be rejected as crowd control ends. Only release

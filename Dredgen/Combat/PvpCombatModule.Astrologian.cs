@@ -114,7 +114,7 @@ internal sealed unsafe partial class PvpCombatModule
                     ActionManager.GetActionInRangeOrLoS(plan.Action, (GameObject*)player.Address, (GameObject*)ally.Address) != 0))
                 return null;
             var position = ally.Position;
-            return manager->UseActionLocation(ActionType.Action, plan.Action, ally.GameObjectId, &position, 0, 0);
+            return SendRotationAction(manager, ActionType.Action, plan.Action, ally.GameObjectId, &position);
         }
         return null;
     }

@@ -19,8 +19,7 @@ internal sealed unsafe partial class PvpCombatModule
     // Keep each request isolated until an actual sequence advance or expiry.
     private const int DashQueueMs = 3200;
     private readonly Dictionary<uint, Dash.Intent> dashIntents = new();
-    private readonly record struct Departure(uint Return, uint Owner, uint Zone, Vector3 Position, long At);
-    private Departure departure;
+    private PvpDashOrigin departure;
 
     private ulong DashSelection() => Dash.Pinned(softTargetId(), visibleTarget(), 0, 0);
 
@@ -150,12 +149,9 @@ internal sealed unsafe partial class PvpCombatModule
         return Dash.Faces(origin, face, player.Rotation);
     }
 
-    private void RememberDeparture(uint id, IPlayerCharacter player, Vector3 from, long now)
+    private void ObserveGuardianRequest(uint id, IPlayerCharacter player, long now)
     {
         if (id == PvpPaladinPolicy.Guardian)
             guardianRequest = new(player.EntityId, client.TerritoryType, now);
-        if (id is 29550 or 41506)
-            departure = new(id + 1, player.EntityId, client.TerritoryType, from, now);
-        else if (id is 29551 or 41507) departure = default;
     }
 }

@@ -84,15 +84,16 @@ internal sealed unsafe partial class PvpCombatModule
         ResetControl();
         if (Mode != PvpControlMode.Automatic)
         {
-            if (RotationEnabled) ToggleRotation();
+            ApplyRotation(false);
             state = ComboHint;
             return;
         }
-        if (RotationEnabled != enabled) ToggleRotation();
+        RefreshSession(enabled);
         var reason = zone != Den ? "进入 PvP 对局" : duel.CanFight ? "单挑开始" :
             previous.Opponent != 0 && duel.Opponent == 0 ? "单挑结束" :
             duel.BlocksPractice ? "等待单挑开始" : "进入狼狱停船场";
-        state = $"{reason}，自动循环已{(enabled ? "开启" : "关闭")}。";
-        log.Information("[PvP] {Reason}，自动循环已{Mode}。", reason, enabled ? "开启" : "关闭");
+        var result = enabled ? "开启" : AutomationHeld ? "暂停出招" : "关闭";
+        state = $"{reason}，自动循环已{result}。";
+        log.Information("[PvP] {Reason}，自动循环已{Mode}。", reason, result);
     }
 }

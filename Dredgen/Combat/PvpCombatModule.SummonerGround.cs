@@ -206,7 +206,7 @@ internal sealed unsafe partial class PvpCombatModule
             var extra = id == Smn.Comet ? 0u : ActionManager.GetExtraParamForSummonAction(id);
             var before = manager->LastUsedActionSequence;
             if (!RecordAttempt(manager, id, now, before,
-                manager->UseActionLocation(ActionType.Action, id, 0xE0000000UL, &point, extra, 0)))
+                SendRotationAction(manager, ActionType.Action, id, 0xE0000000UL, &point, extra)))
             {
                 state = $"「{row.Name}」落点未被接受，继续普通循环。";
                 log.Information("[PvP] 召唤师地面技能 {Action} 提交未被接受。", id);

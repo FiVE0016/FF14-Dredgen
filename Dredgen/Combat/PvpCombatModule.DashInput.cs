@@ -27,6 +27,10 @@ internal sealed unsafe partial class PvpCombatModule
             if (!spec.IsMovement || data.GetExcelSheet<Skill>().GetRowOrDefault(id) is not { IsPvP: true } row ||
                 row.ClassJob.RowId != player.ClassJob.RowId) return DashInput.Other;
             var now = Environment.TickCount64;
+            // A manual dash press can sit in a queue before the actual movement.
+            // Give up any previous automatic return even if this press is later rejected.
+            departure = default;
+            pursuitControl.ReleaseFor(PvpPursuitInput.OtherAction, now);
             if (manager->ActionQueued && dashIntents.TryGetValue(id, out var queued) &&
                 queued.Active(player.EntityId, client.TerritoryType, now))
                 return DashInput.Refused;
@@ -137,13 +141,21 @@ internal sealed unsafe partial class PvpCombatModule
         catch (Exception error) { Report(error); return false; }
     }
 
-    internal void ObserveDashRequest(uint id, Vector3 origin)
+    internal void ObserveExternalAction(uint id, bool dash, bool sent, string? owner)
     {
-        if (disposed || submitting || !framework.IsInFrameworkUpdateThread || !client.IsPvP ||
-            objects.LocalPlayer is not { } player) return;
+        if (disposed || submitting || !framework.IsInFrameworkUpdateThread || !client.IsPvP) return;
+        // This also covers direct location calls and delayed native queue executions.
+        // They may come from another plugin. Do not issue IPC or another action inside the hook.
+#if JOURNAL
+        if (journalZone != 0) journalExternal = (id, dash, sent, owner == null && dash && routing, owner);
+#endif
+        if (pursuitId != 0) pursuitControl.ReleaseFor(PvpPursuitInput.OtherAction, Environment.TickCount64);
+        if (!dash) return;
+        departure = default;
+        if (!sent || objects.LocalPlayer is not { } player) return;
         var now = Environment.TickCount64;
         dashIntents.Remove(id);
         nextMove = now + 1250;
-        RememberDeparture(id, player, origin, now);
+        ObserveGuardianRequest(id, player, now);
     }
 }

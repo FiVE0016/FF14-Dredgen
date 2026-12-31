@@ -83,20 +83,26 @@ internal sealed partial class DredgenWindow
         var switchStart = left + labelWidth + .62f * em;
         var switchEnd = switchStart + 2.34f * em;
         if (Hit("##rotation", new(left, first - .87f * em), new(switchEnd - left, 1.74f * em)))
-            combat.ToggleRotation();
-        var active = combat.RotationEnabled;
+        {
+#if JOURNAL
+            combat.JournalPanel(combat.AutomationHeld ? "停止循环" : "启动循环");
+#endif
+            if (combat.AutomationHeld) combat.RunCommand("stop");
+            else combat.StartRotation();
+        }
+        var held = combat.AutomationHeld;
         var hover = ImGui.IsItemHovered();
-        if (hover) ImGui.SetTooltip("切换本次自动循环 · /ltpvp toggle");
+        if (hover) ImGui.SetTooltip(held ? "停止自动循环 · /dredgen stop" : "开启自动循环 · /dredgen start");
         Text(new(left, first), label, hover ? White : Soft);
         var r = em * .61f;
         var a = new Vector2(switchStart, first - r);
         var b = new Vector2(switchEnd, first + r);
-        if (active) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(UiPart.Decoration, Skin.Accent, 42), r + 2);
-        draw.AddRectFilled(a, b, UiPaint.Ink(active ? UiPart.ToggleOn : UiPart.ToggleOff,
-            DredgenTheme.Ink(active ? Skin.Pressed : Skin.Raised)), r);
-        draw.AddRect(a, b, active ? Accent : Line, r);
-        draw.AddCircleFilled(new(active ? b.X - r : a.X + r, first), .69f * r,
-            UiPaint.Ink(UiPart.Knob, DredgenTheme.Ink(active ? Skin.Text : Skin.Secondary)), 18);
+        if (held) draw.AddRectFilled(a - new Vector2(2), b + new Vector2(2), Surface(UiPart.Decoration, Skin.Accent, 42), r + 2);
+        draw.AddRectFilled(a, b, UiPaint.Ink(held ? UiPart.ToggleOn : UiPart.ToggleOff,
+            DredgenTheme.Ink(held ? Skin.Pressed : Skin.Raised)), r);
+        draw.AddRect(a, b, held ? Accent : Line, r);
+        draw.AddCircleFilled(new(held ? b.X - r : a.X + r, first), .69f * r,
+            UiPaint.Ink(UiPart.Knob, DredgenTheme.Ink(held ? Skin.Text : Skin.Secondary)), 18);
         ToolboxHelp.Inline(ToolboxHelp.PvpRotation);
 
         if (wide) left = Math.Max(switchEnd + ToolboxHelp.InlineWidth + em * .68f, right - 17f * em);
@@ -212,9 +218,9 @@ internal sealed partial class DredgenWindow
         Text(new(right, mid), opacity, ImGui.IsItemHovered() ? White : through ? Accent : Soft);
         right -= em * 1.45f + ToolboxHelp.InlineWidth;
         if (Tool(Glyph.Copy, new(right, mid), em * .83f,
-            Environment.TickCount64 < copiedUntil ? "已复制 /ltpvp toggle" : "复制总开关宏 · /ltpvp toggle"))
+            Environment.TickCount64 < copiedUntil ? "已复制 /dredgen start" : "复制启动宏 · /dredgen start"))
         {
-            ImGui.SetClipboardText(PvpTargetPolicy.ToggleMacro);
+            ImGui.SetClipboardText(PvpTargetPolicy.StartMacro);
             copiedUntil = Environment.TickCount64 + 2500;
         }
 

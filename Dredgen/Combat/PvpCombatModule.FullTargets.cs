@@ -438,7 +438,7 @@ internal sealed unsafe partial class PvpCombatModule
             var seq = manager->LastUsedActionSequence;
             var requestAt = Environment.TickCount64;
             if (!RecordAttempt(manager, id, f.Now, seq,
-                manager->UseActionLocation(ActionType.Action, id, 0xE0000000UL, &point, extra, 0),
+                SendRotationAction(manager, ActionType.Action, id, 0xE0000000UL, &point, extra),
                 enemy?.GameObjectId ?? 0, requestAt, ground: true))
             {
                 state = $"「{row.Name}」落点未被接受，继续检查其他技能。";

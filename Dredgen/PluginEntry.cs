@@ -13,12 +13,12 @@ public sealed class PluginEntry : IDalamudPlugin
         ITargetManager targets, IDataManager data, ICommandManager commands, IChatGui chat,
         IPluginLog log, IFramework framework, IClientState clientState, ICondition condition,
         IDutyState dutyState, IPartyList party, IGameGui gameGui, ITextureProvider textures, ISigScanner scanner,
-        IReliableFileStorage files)
+        IReliableFileStorage files, IPlayerState identity)
     {
         gate = new LicenseGate(pi, framework, commands, log, condition, ["/dredgen"],
             () => new Plugin(pi, interop, objects, targets, data, commands, chat,
                 log, framework, clientState, condition, dutyState, party, gameGui,
-                textures, scanner, files));
+                textures, scanner, files, identity));
     }
 
     public void Dispose() => gate.Dispose();

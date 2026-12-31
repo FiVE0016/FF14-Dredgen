@@ -10,7 +10,7 @@ internal sealed class PvpTargetRetry
     {
         internal PvpMovingSight.Forecast Sight { get; init; }
     }
-    internal enum Decision { Allow, Distance, Obstructed, RecheckSight, VerifySight }
+    internal enum Decision { Allow, Distance, Obstructed, RecheckSight, VerifySight, Unavailable }
     private readonly record struct Failure(long Sent, long At, uint Error, Aim Aim, bool Repeat, long FirstClear);
     private readonly Dictionary<ulong, Failure> failed = [];
     internal bool HasFailures => failed.Count != 0;
@@ -20,7 +20,7 @@ internal sealed class PvpTargetRetry
         if (aim.Target is 0 or 0xE0000000 || aim.Range <= 0 || !float.IsFinite(aim.Edge) ||
             reply.Sequence == 0 || reply.At < sent) return;
         if (failed.TryGetValue(aim.Target, out var last) && sent < last.Sent) return;
-        if (reply.Error is 562 or 566)
+        if (reply.Error is 562 or 563 or 564 or 566)
         {
             var repeated = reply.Error == 562 && last.Error == 562 && sent >= last.At &&
                 reply.At - last.At is > 0 and < 900;
@@ -36,11 +36,13 @@ internal sealed class PvpTargetRetry
     {
         if (!failed.TryGetValue(target, out var failure)) return Decision.Allow;
         var age = now - failure.At;
-        if (age is < 0 or >= 900)
+        var unavailable = failure.Error is 563 or 564;
+        if (age < 0 || age >= (unavailable ? 450 : 900))
         {
             failed.Remove(target);
             return Decision.Allow;
         }
+        if (unavailable) return Decision.Unavailable;
         var aim = failure.Aim;
         if (failure.Error == 566)
         {

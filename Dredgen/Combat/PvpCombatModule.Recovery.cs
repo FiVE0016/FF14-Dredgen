@@ -89,6 +89,9 @@ internal sealed unsafe partial class PvpCombatModule
         blockedAction = id;
         blockedCode = code;
         blockedReason = reason;
+#if JOURNAL
+        JournalCheck(id,code,reason);
+#endif
         return false;
     }
 
