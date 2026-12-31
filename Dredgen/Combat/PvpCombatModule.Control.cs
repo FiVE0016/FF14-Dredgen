@@ -11,8 +11,11 @@ internal sealed unsafe partial class PvpCombatModule
     private bool pressed, previewing;
     private uint previewAction;
     private long previewUntil;
-    private bool Driving => RotationEnabled || pressed || previewing;
-    internal string WrathPauseStatus => wrathPause?.Status ?? "未接入外部协调";
+    private readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<bool> solverRunning;
+    private bool yieldToSolver;
+    private bool Driving => previewing || !yieldToSolver && (RotationEnabled || pressed);
+    internal string WrathPauseStatus => yieldToSolver ? "RSR 正在运行，DREDGEN 暂停自动出招和一键连招。" :
+        wrathPause?.Status ?? "未接入外部协调";
     internal PvpControlMode Mode => Preferences.Current.PvpControl;
     internal string ComboHint => Mode switch
     {
@@ -76,7 +79,11 @@ internal sealed unsafe partial class PvpCombatModule
         var blocked = !daily.Ready || daily.Maintenance ||
             condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
             condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
-        if (!playing || blocked) ResetControl();
+        // RSR has no temporary pause lease and rejects re-enabling through
+        // its IPC in PvP. Yield our own action requests without changing its mode.
+        try { yieldToSolver = playing && !blocked && solverRunning.HasFunction && solverRunning.InvokeFunc(); }
+        catch (Exception) { yieldToSolver = playing && !blocked; }
+        if (!playing || blocked || yieldToSolver) ResetControl();
         wrathPause.Update(now, PvpControl.Coordinate(Mode, RotationEnabled, playing, blocked, Preferences.Current.PvpPauseWrath));
     }
 
@@ -90,6 +97,6 @@ internal sealed unsafe partial class PvpCombatModule
             previewUntil = Environment.TickCount64 + 400;
             return false;
         }
-        return control.Allow(Mode, RotationEnabled, pressed, action);
+        return !yieldToSolver && control.Allow(Mode, RotationEnabled, pressed, action);
     }
 }

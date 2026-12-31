@@ -104,6 +104,10 @@ internal sealed unsafe partial class PvpCombatModule
         var basic = data.GetExcelSheet<Skill>().GetRow(Policy.BasicAttack(f.Job));
         var reached = clear && InBasicReach(player, enemy, basic, edge);
         if (reached) StopElixirRoute();
+        // A moving target can emerge from cover between normal combat ticks.
+        // Only shorten the idle interval. Action requests, animation locks and defensive holds still win.
+        if (cfg.PvpFastCadence && !reached && left > .35f)
+            nextTick = Math.Min(nextTick, f.Now + 32);
         if (cfg.PvpAllSkills)
         {
             if (TryElixirHit(manager, f, self, left))
@@ -174,8 +178,8 @@ internal sealed unsafe partial class PvpCombatModule
             var cast = row.Cast100ms * 100;
             if (cast > 0 && ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null)
                 cast = (int)DailyTiming.GetAdjustedCastTime(ActionType.Action, id, applyProcs: true);
-            var delay = Math.Max(cast, PvpArrivalPolicy.Delay(id,
-                Preferences.Current.PvpImpactPrediction ? impactTiming.Typical(id) : 0, cast));
+            int observed = Preferences.Current.PvpImpactPrediction ? impactTiming.Typical(id) : 0;
+            var delay = Policy.PursuitImpact(id, observed, PvpArrivalPolicy.Delay(id, observed, cast), cast);
             if (cast >= left * 1000 || delay >= 5000) continue;
             var at = n++;
             while (at > 0 && candidates[at - 1].Delay > delay)
@@ -187,8 +191,16 @@ internal sealed unsafe partial class PvpCombatModule
         }
         foreach (var candidate in candidates[..n])
         {
+            if (!DrinkingElixir(enemy)) return false;
+            var sent = submitted;
             if (TryOffensiveButton(manager, f, self, candidate.Action, pass: Policy.AttackPass.Elixir) ||
-                waitingForTurn) return true;
+                waitingForTurn)
+            {
+                if (sent != submitted && Preferences.Current.PvpOffenseDiagnostics)
+                    log.Information("[圣灵药追击] 提交技能 {Action}，预计首击 {Delay} 毫秒，剩余 {Left} 毫秒，预计余量 {Margin} 毫秒，实际命中以回执为准。",
+                        candidate.Action, candidate.Delay, (int)(left * 1000), (int)(left * 1000) - candidate.Delay);
+                return true;
+            }
         }
         return false;
     }

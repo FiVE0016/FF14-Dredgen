@@ -83,6 +83,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         this.log = log;
         this.ready = ready;
         wrathPause = new(pi, log);
+        solverRunning = pi.GetIpcSubscriber<bool>("RotationSolverReborn.AutorotationActive");
         this.duties = duties;
         this.interop = interop;
         this.gameGui = gameGui;

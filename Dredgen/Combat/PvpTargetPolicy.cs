@@ -150,6 +150,22 @@ internal static class PvpTargetPolicy
     internal static bool PursuitEmergency(bool critical, bool burst, bool focused, int hp, PvpDashSettings settings) =>
         critical || hp <= settings.DangerHp && (burst || focused && settings.EscapeFocus);
 
+    // Only for an active drinker. Prefer the player's measured request-to-hit data.
+    // The Viper fallbacks are approximate acknowledgement-to-effect medians plus
+    // a request margin. Without samples the usual guard estimate ties all three.
+    internal static int PursuitImpact(uint action, int observed, int normal, int cast)
+    {
+        var fallback = action switch
+        {
+            39166 => 1050,
+            39167 => 1360,
+            39168 => 740,
+            39177 => 480,
+            _ => normal,
+        };
+        return Math.Max(cast, observed > 0 ? observed : fallback);
+    }
+
     internal static bool PursuitCanMove(bool clear, bool inReach, float edge, float secondsLeft, bool bound,
         bool holdPosition) => !bound && !holdPosition && edge is > 0 and <= 40 &&
         secondsLeft > .35f && float.IsFinite(secondsLeft) && !(clear && inReach);

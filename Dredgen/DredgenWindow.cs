@@ -185,11 +185,39 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
         }
     }
 
+    private readonly LocalToolkit.Styling.RecommendedPreset<Configuration> recommended = new(
+        new("界面透明度", c => c.UiTransparency, (c, v) => c.UiTransparency = v, 5, "%"),
+        new("快速检查", c => c.PvpFastCadence ? 1 : 0, (c, v) => c.PvpFastCadence = v != 0, 1),
+        new("预测命中时间", c => c.PvpImpactPrediction ? 1 : 0, (c, v) => c.PvpImpactPrediction = v != 0, 1),
+        new("手选优先", c => c.PvpPreferSelected ? 1 : 0, (c, v) => c.PvpPreferSelected = v != 0, 1),
+        new("优先攻击喝药者", c => c.PvpPrioritizeElixir ? 1 : 0, (c, v) => c.PvpPrioritizeElixir = v != 0, 1),
+        new("追击喝药者", c => c.PvpPursueElixir ? 1 : 0, (c, v) => c.PvpPursueElixir = v != 0, 1),
+        new("跟随集火", c => c.PvpFocusFire ? 1 : 0, (c, v) => c.PvpFocusFire = v != 0, 1),
+        new("智能斩杀", c => c.PvpSmartFinisher ? 1 : 0, (c, v) => c.PvpSmartFinisher = v != 0, 1),
+        new("地天保护", c => c.PvpChitenProtection ? 1 : 0, (c, v) => c.PvpChitenProtection = v != 0, 1),
+        new("保持目标点", c => c.PvpHoldObjective ? 1 : 0, (c, v) => c.PvpHoldObjective = v != 0, 1),
+        new("攻击中立资源", c => c.PvpNeutralResources ? 1 : 0, (c, v) => c.PvpNeutralResources = v != 0, 1),
+        new("自动全技能", c => c.PvpAllSkills ? 1 : 0, (c, v) => c.PvpAllSkills = v != 0, 1),
+        new("自动能力技", c => c.PvpAutoAbilities ? 1 : 0, (c, v) => c.PvpAutoAbilities = v != 0, 1),
+        new("循环中自动位移", c => c.PvpAutoDash ? 1 : 0, (c, v) => c.PvpAutoDash = v != 0, 1),
+        new("智能位移", c => c.PvpSmartDash ? 1 : 0, (c, v) => c.PvpSmartDash = v != 0, 1),
+        new("自动冲刺", c => c.PvpAutoSprint ? 1 : 0, (c, v) => c.PvpAutoSprint = v != 0, 1),
+        new("自动防御", c => c.PvpAutoGuard ? 1 : 0, (c, v) => c.PvpAutoGuard = v != 0, 1),
+        new("自动净化", c => c.PvpAutoPurify ? 1 : 0, (c, v) => c.PvpAutoPurify = v != 0, 1),
+        new("自动自愈", c => c.PvpAutoRecuperate ? 1 : 0, (c, v) => c.PvpAutoRecuperate = v != 0, 1),
+        new("自动使用圣灵药", c => c.PvpAutoElixir ? 1 : 0, (c, v) => c.PvpAutoElixir = v != 0, 1),
+        new("骑乘保护", c => c.PvpMountProtection ? 1 : 0, (c, v) => c.PvpMountProtection = v != 0, 1));
+
     private void DrawAppearance()
     {
         if (!ImGui.BeginPopup("##appearance")) return;
         try
         {
+            recommended.Draw(preferences.Current, change =>
+            {
+                Save(change);
+                return saveError == null;
+            }, "包含自动位移和追击。保留启动开关、按键、地图位置及自定义音效。");
             DrawThemePicker();
             var cfg = preferences.Current;
             (colorEditor ??= new()).Draw(cfg.UiColors, cfg.InterfaceTheme, colors => Save(c => c.UiColors = colors));

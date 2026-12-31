@@ -167,6 +167,11 @@ internal sealed unsafe partial class PvpCombatModule
                 previewAction = 0;
                 nextTick = now + 160;
             }
+            if (yieldToSolver && !previewing)
+            {
+                state = WrathPauseStatus;
+                return;
+            }
             var waitingForMount = WaitingForMount(now);
             if (!Driving) return;
             if (now < failedUntil)

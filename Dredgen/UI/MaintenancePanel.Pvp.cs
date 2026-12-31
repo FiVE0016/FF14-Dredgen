@@ -275,6 +275,7 @@ internal static partial class MaintenancePanel
                 DrawPvpText(combat.ComboHint);
         }
         var wrathHint = quick ? null : combat.PluginHints.Wrath;
+        if (!quick) CombatNote("RSR 启用循环时，DREDGEN 自动让出出招，RSR 关闭后恢复。");
         DrawCombatOption(combat.Preferences, !quick && wrathHint == null && combat.Preferences.Current.PvpPauseWrath
                 ? combat.WrathPauseStatus : null, ToolboxHelp.PvpPauseWrath,
             "临时暂停 Wrath 自动循环", static c => c.PvpPauseWrath,

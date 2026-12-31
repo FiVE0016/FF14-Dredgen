@@ -5,6 +5,11 @@ internal static class SelectedTargetTests
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(PursuitImpact(39168, 0, 800, 0) < PursuitImpact(39166, 0, 800, 0) &&
+            PursuitImpact(39166, 0, 800, 0) < PursuitImpact(39167, 0, 800, 0),
+            "first hit beats the slower Viper drain on a cold start");
+        check(PursuitImpact(39166, 390, 800, 0) == 390 && PursuitImpact(39166, 390, 800, 600) == 600 &&
+            PursuitImpact(29415, 0, 1900, 0) == 1900, "respect local timings, actual casts and other jobs");
         const ulong selected = 0x1_0000_0042;
         check(PreferDrinker(3, 15, false, selected, 0, 0, 0, false) &&
             !PreferDrinker(4, 3, true, selected, 3, 3, 15, false) &&
