@@ -20,13 +20,10 @@ internal sealed unsafe partial class BossTargetPriorityAdapter(IDalamudPluginInt
         [new("5765b9ff-037d-449b-8524-fd4bf527b26b")] = "8B4188EFFA15D1173966DF8484558CDBD9934CCABF0BC229561567792DC33DD1", // 7.5.8.23
         [new("53eb154d-355b-4e6c-a422-13596c5c3a0d")] = "33B04FC749C64C52575953DE018A129DBDBBC59CC9B4EAD69317BA5495E89FE8", // 7.5.8.24
     };
-    private static readonly Guid HarmonyModule = new("dc2e7251-4b84-4883-90eb-eb05a041522c");
-    private const string HarmonyHash = "FD77B88724F4104440DF0CF979A851D35EEC75EA3A7E86297D04ABE47C71AFF6";
     private static readonly MethodInfo Prefix = typeof(BossTargetPriorityAdapter).GetMethod(
         nameof(AllowTargetWrite), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly MethodInfo ClearTranspiler = typeof(BossTargetPriorityAdapter).GetMethod(
         nameof(CreateClearTranspiler), BindingFlags.NonPublic | BindingFlags.Static)!;
-    private static Assembly? verifiedHarmony;
     private static bool suppressHardTarget;
     private (MethodInfo Setter, MethodInfo? Execute, object Harmony, MethodInfo Unpatch)? patch;
     private bool patchInstalled;
@@ -166,31 +163,7 @@ internal sealed unsafe partial class BossTargetPriorityAdapter(IDalamudPluginInt
         }
     }
 
-    internal static Assembly LoadVerifiedHarmony()
-    {
-        // The default context is not collectible. Verify this same runtime assembly only once.
-        if (Volatile.Read(ref verifiedHarmony) is { } cached) return cached;
-        var context = AssemblyLoadContext.Default;
-        var assembly = context.Assemblies.SingleOrDefault(item => item.GetName().Name == "0Harmony");
-        var directory = Path.GetDirectoryName(typeof(IDalamudPlugin).Assembly.Location);
-        var path = assembly?.Location;
-        if (string.IsNullOrEmpty(path))
-        {
-            if (string.IsNullOrEmpty(directory))
-                throw new InvalidOperationException("无法找到卫月提供的 Harmony 组件。");
-            path = Path.Combine(directory, "0Harmony.dll");
-        }
-        using (var stream = File.OpenRead(path))
-        {
-            if (Convert.ToHexString(SHA256.HashData(stream)) != HarmonyHash)
-                throw new InvalidOperationException("Harmony 文件与已验证的版本不一致。");
-        }
-        assembly ??= context.LoadFromAssemblyPath(path);
-        if (assembly.ManifestModule.ModuleVersionId != HarmonyModule)
-            throw new InvalidOperationException("Harmony 加载标识与已验证的版本不一致。");
-        Volatile.Write(ref verifiedHarmony, assembly);
-        return assembly;
-    }
+    internal static Assembly LoadVerifiedHarmony() => TargetHarmonyPatch.LoadVerifiedHarmony();
 
     private void RemovePatch()
     {

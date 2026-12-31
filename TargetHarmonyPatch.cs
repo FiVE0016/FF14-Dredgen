@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Dalamud.Plugin;
 using System.Reflection;
 using System.Runtime.Loader;
 
@@ -7,6 +9,35 @@ internal sealed class TargetHarmonyPatch(MethodBase target, MethodInfo callback,
 {
     private static readonly Guid HarmonyModule = new("dc2e7251-4b84-4883-90eb-eb05a041522c");
     private (object Harmony, MethodInfo Unpatch, MethodInfo Primary, MethodInfo? Finalizer)? binding;
+
+    private const string HarmonyHash = "FD77B88724F4104440DF0CF979A851D35EEC75EA3A7E86297D04ABE47C71AFF6";
+    private static Assembly? verifiedHarmony;
+
+    internal static Assembly LoadVerifiedHarmony()
+    {
+        // The default context is not collectible. Verify this same runtime assembly only once.
+        if (Volatile.Read(ref verifiedHarmony) is { } cached) return cached;
+        var context = AssemblyLoadContext.Default;
+        var assembly = context.Assemblies.SingleOrDefault(item => item.GetName().Name == "0Harmony");
+        var directory = Path.GetDirectoryName(typeof(IDalamudPlugin).Assembly.Location);
+        var path = assembly?.Location;
+        if (string.IsNullOrEmpty(path))
+        {
+            if (string.IsNullOrEmpty(directory))
+                throw new InvalidOperationException("无法找到卫月提供的 Harmony 组件。");
+            path = Path.Combine(directory, "0Harmony.dll");
+        }
+        using (var stream = File.OpenRead(path))
+        {
+            if (Convert.ToHexString(SHA256.HashData(stream)) != HarmonyHash)
+                throw new InvalidOperationException("Harmony 文件与已验证的版本不一致。");
+        }
+        assembly ??= context.LoadFromAssemblyPath(path);
+        if (assembly.ManifestModule.ModuleVersionId != HarmonyModule)
+            throw new InvalidOperationException("Harmony 加载标识与已验证的版本不一致。");
+        Volatile.Write(ref verifiedHarmony, assembly);
+        return assembly;
+    }
 
     internal Assembly Assembly => target.DeclaringType!.Assembly;
     internal bool Installed { get; private set; }
@@ -23,7 +54,7 @@ internal sealed class TargetHarmonyPatch(MethodBase target, MethodInfo callback,
 
     private void InstallCore(bool asTranspiler, bool asPostfix, MethodInfo? finalizer)
     {
-        var assembly = BossTargetPriorityAdapter.LoadVerifiedHarmony();
+        var assembly = LoadVerifiedHarmony();
 
         var harmonyType = assembly.GetType("HarmonyLib.Harmony", throwOnError: true)!;
         var methodType = assembly.GetType("HarmonyLib.HarmonyMethod", throwOnError: true)!;

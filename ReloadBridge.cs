@@ -10,7 +10,7 @@ namespace LocalToolkit;
 // Harmony remembers old replacements and resolves patch methods by module id + token.
 // Only process-stable, type-neutral methods may appear in that history. The sole strong
 // reference to a handler lives in the corresponding plugin load context.
-internal static class ReloadBridge
+internal static partial class ReloadBridge
 {
     private sealed record Entry(MethodInfo Stub, FieldInfo Field, WeakReference Slot, Delegate Handler);
     private static readonly string Key = "Aether.Callbacks.v1." + typeof(ReloadBridge).Assembly.GetName().Name;
@@ -238,15 +238,9 @@ internal static class ReloadBridge
             Active.Clear();
             Methods.Clear();
         }
-        // External IPC handlers, BMR types and Daily assemblies usually outlive
-        // us. Release dependent handles even if another component failed disposal.
         PluginCompatibility.ClearCache();
-#if !DREDGEN
-        BossRotationTargetAdapter.ClearCache();
-        EvadeNavigation.ClearCache();
-        VnavNavigation.ClearCache();
-        NavexNavigation.ClearCache();
-        WinMan.DailyFeatureAccess.ClearCache();
-#endif
+        ClearPluginCaches();
     }
+
+    static partial void ClearPluginCaches();
 }
