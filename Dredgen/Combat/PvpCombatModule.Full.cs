@@ -30,6 +30,7 @@ internal sealed unsafe partial class PvpCombatModule
         blackMageSubmitted.Clear();
         ResetBlackMageTactics();
         meleeRetreat.Reset();
+        monkResumed = default;
         fourthUntil = nextViperLog = nextRetreatLog = 0;
         dancerLimitAt = 0;
         fullJob = 0;
@@ -147,7 +148,8 @@ internal sealed unsafe partial class PvpCombatModule
             if (edge < closest) (nearest, closest) = (enemy, edge);
             if (!guarded && edge < openDistance) (openTarget, openDistance) = (enemy, edge);
         }
-        var gauge = LimitBreakController.Addresses.Instance.Value == 0 ? null : LimitBreakController.Instance();
+        var gauge = !Preferences.Current.PvpAutoLimit || LimitBreakController.Addresses.Instance.Value == 0
+            ? null : LimitBreakController.Instance();
         var group = job == Ast.Job ? AstGroup(player, enemies20) : default;
         return new(player, visible, now, combat, job, use, role, gcd, Health(player),
             nearest, closest, count, job == Ast.Job ? group.Hurt15 : HurtParty(player, 25),
@@ -196,6 +198,7 @@ internal sealed unsafe partial class PvpCombatModule
         if ((combat || job == Ast.Job && self.Contains(4332u) || ViperEnabled(job) && self.Contains(4094u) ||
              cfg.PvpSmartLimit && f.FullGauge && HasBurstTarget(f, true)) &&
             TryLimits(manager, f, self)) return;
+        if (job == 34 && AutomaticOffense && TrySamuraiResponse(manager, f, self)) return;
         // Preserve defensive limits, transformations and expiring finishers.
         if (f.Focused && f.Gcd == 0 && f.Nearest != null)
         {
@@ -225,6 +228,7 @@ internal sealed unsafe partial class PvpCombatModule
         {
             Span<uint> buttons = stackalloc uint[17];
             var actions = buttons[..JobActions(manager, f, self, buttons)];
+            if (job == 20 && AutomaticOffense && TryMonkFollow(manager, f, self, actions)) return;
             // ScanField stores a selection only when preference is enabled.
             // If no eligible action reaches it, continue to drinkers this tick.
             foreach (var pass in PvpTargetPolicy.DirectPasses(f.SelectedEnemy != null, f.ElixirEnemy != null))
@@ -241,6 +245,7 @@ internal sealed unsafe partial class PvpCombatModule
             if (job == Mch.Job && cfg.PvpMachinistAllAttacks && combat && TryToolAdvance(manager, f, self)) return;
             if (TryRole(manager, f, self)) return;
             if (TryJobButtons(manager, f, self, actions)) return;
+            if (!waitingForTurn && TryOpeningStrike(manager, f, self)) return;
             if (waitingForTurn)
             {
                 diagnostics.Wait(RotationCheck.Turn);
@@ -253,7 +258,9 @@ internal sealed unsafe partial class PvpCombatModule
         var close = f.Nearest != null && InBasicReach(player, f.Nearest, basic, f.Distance);
         // A guard or an unavailable opener can still leave room to run.
         // Only fall through here if no earlier action consumed this tick.
-        if ((!close || job is 25 or 40) && TryApproach(manager, f, basic, self)) return;
+        var monkGap = job == 20 && AutomaticOffense && close && f.OpenTarget != null &&
+            f.OpenTarget.GameObjectId != f.Nearest?.GameObjectId && !InBasicReach(player, f.OpenTarget, basic, Edge(player, f.OpenTarget));
+        if ((!close || job is 25 or 40 || monkGap) && TryApproach(manager, f, basic, self)) return;
         if (!close && TryNeutralResource(manager, f, self)) return;
         if (RotationEnabled && !close && TryPvpMount(manager, player, now)) return;
         if (RotationEnabled && !close && combat && TrySpeedStar(manager, player, false, now)) return;
@@ -278,6 +285,7 @@ internal sealed unsafe partial class PvpCombatModule
             plan.Action == rejectedAction && f.Now < retryRejected ||
             !ReadyToSubmit(manager, plan) || !CanSendFull(manager, f)) return false;
         if (HoldOffensiveLimit(f.Player, plan.Action, f.Now, plan.Enemy != 0 && !plan.SupportOnly)) return false;
+        if (plan.Action == 29537 && AutomaticOffense && !SamuraiLimitStillValid(f, plan.Target)) return false;
         // A local veto should leave other targets/skills available this tick.
         if (data.GetExcelSheet<Skill>().GetRowOrDefault(plan.Action) is not { IsPvP: true } real ||
             !PrepareAttack(real, plan.Enemy == plan.Target ? plan.Enemy : 0, f.Now, out var aim)) return false;
@@ -316,7 +324,7 @@ internal sealed unsafe partial class PvpCombatModule
             (f.Job == PvpSagePolicy.Job && row.RowId is PvpSagePolicy.Dosis or PvpSagePolicy.Pneuma
                 ? SageStationary(f.Now) : SummonerStationary())) return true;
         var instant = ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null &&
-            DailyTiming.GetAdjustedCastTime(ActionType.Action, row.RowId, applyProcs: true) == 0;
+            ActionManager.GetAdjustedCastTime(ActionType.Action, row.RowId, true) == 0;
         if (!instant && f.Job == PvpSagePolicy.Job && row.RowId is 29256 or 29260)
             diagnostics.SageMoving(f.Now);
         return instant;
@@ -371,6 +379,8 @@ internal sealed unsafe partial class PvpCombatModule
             }
             if (id == 0 || Full.Placeholder(id) || Full.UtilityMovement(id) ||
                 id == Mch.Turret || id == Mch.Detonate || PvpAllLimits.IsLimit(id)) continue;
+            // Chiten has its own incoming-pressure pass. Its replacement Zanshin is an attack.
+            if (id == 29533 && AutomaticOffense) continue;
             if (f.Job == Mch.Job && !cfg.PvpMachinistAllAttacks && button != Mch.Basic) continue;
             if (id != 29234 && PvpHealerSupport.Actions(f.Job).Contains(id)) continue;
             actions[n++] = id;

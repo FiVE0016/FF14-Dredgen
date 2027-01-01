@@ -16,7 +16,7 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (charges != 1) return Tools.NearCap(charges, 0, 0);
         if (ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null) return false;
-        var cd = DailyTiming.GetRecastGroupDetail(manager, 1); // CN Drill group 2, zero-based
+        var cd = manager->GetRecastGroupDetail(1); // CN Drill group 2, zero-based
         return cd != null && cd->IsActive && Tools.NearCap(charges, cd->Total, cd->Elapsed);
     }
 
@@ -79,16 +79,22 @@ internal sealed unsafe partial class PvpCombatModule
     private bool TryToolAdvance(ActionManager* manager, Field f, ReadOnlySpan<uint> self)
     {
         var cfg = Preferences.Current;
-        if (f.Gcd > 0 || f.AttackDistance > ProbeRange(12) || f.Now < nextAdvanceScan ||
+        if (f.Gcd > 0 || f.Now < nextAdvanceScan ||
             !cfg.PvpMachinistAdvance || !AutomaticOffense || !self.Contains(3151u) ||
             ActionManager.MemberFunctionPointers.GetCurrentCharges == null ||
             !Tools.Enabled(cfg.PvpMachinistAdvance, AutomaticOffense, cfg.PvpMachinistAllAttacks, f.Combat,
                 f.Job, manager->GetAdjustedActionId(Mch.Drill), self)) return false;
+        if (!(f.AttackDistance <= Math.Min(12, ProbeRange(12))))
+        {
+            TraceAdvance(f.Now, "毒菌 12 米内暂无目标，继续远程循环，等待进入实际射程");
+            return false;
+        }
         var charges = manager->GetCurrentCharges(Mch.Drill);
         var cap = ToolsNearCap(manager, charges);
-        if (!cap || !CanSendFull(manager, f)) return false;
+        if (!Tools.Ready(charges, cap, self) || !CanSendFull(manager, f)) return false;
         nextAdvanceScan = f.Now + 120;
-        // Normal target checks and actual lethal/selected/elixir passes win.
+        // Use a brief close-range opportunity even on one charge. Trading into
+        // Guard still requires near-cap resources and all original safety checks.
         if (TryOffensiveButton(manager, f, self, Mch.Bio) || waitingForTurn) return true;
         if (!Tools.CanTrade(cfg.PvpMachinistGuardAdvance, cap, self.Contains(3158u),
                 f.Focused, ShouldAvoidEngage, f.Hp, self.Contains(2018u), self.Contains(3149u)) ||

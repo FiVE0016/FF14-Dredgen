@@ -110,6 +110,9 @@ internal sealed partial class PvpMatchStats
 
     // Never hold manual inputs. The client can clear AnimationLock before the
     // server has answered, particularly when an action is rejected.
+    // A self-only wake cannot retire somebody else's outstanding receipt.
+    internal bool CanProbeHeal(long now) => last == null && now >= nextAuto;
+
     internal bool Waiting(long now, uint handled)
     {
         if (now < nextAuto) return true;

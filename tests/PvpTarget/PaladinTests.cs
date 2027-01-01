@@ -24,6 +24,13 @@ internal static class PaladinTests
                 !PreferExposed(id, false, [3054, 3673]) && !PreferExposed(id, false, []),
                 $"PLD checks exposed alternatives without overriding preferred targets {id}");
         check(!PreferExposed(Smite, false, [3054]), "Shield Smite can weaken Guard");
+        check(SheltronReady(100, 0, true, false, 6, []) && !SheltronReady(100, 0, true, false, 6.01f, []) &&
+            !SheltronReady(80, 0, true, false, 15, []) && !SheltronReady(80, 0, true, false, float.NaN, []) &&
+            !SheltronReady(80, 0, false, false, 2, []) && !SheltronReady(80, 0, true, true, 2, []),
+            "offensive Sheltron waits for a combat contact inside the real expiry circle");
+        check(SheltronReady(75, 0, false, true, float.PositiveInfinity, []) &&
+            !SheltronReady(75, 1, true, false, 1, []) && !SheltronReady(75, 0, true, false, 1, [3026]) &&
+            !SheltronReady(75, 0, true, false, 1, [Hallowed]), "preserve low-HP defense without stacking barriers");
 
         // Confiteor confirmation and next weaponskill offsets in the Red Sands replay.
         const long sent = 10000;

@@ -75,6 +75,10 @@ internal sealed unsafe partial class PvpCombatModule
         nextFace = now + 900;
         manager->AutoFaceTargetPosition(&point);
         waitingForTurn = automatic;
+#if JOURNAL
+        JournalMotion(Feed.Turn, "技能转向请求", pressed ? "一键选敌，请求面向目标" :
+            automatic ? "自动选敌，请求面向目标" : "辅助选敌，请求面向目标");
+#endif
         if (now >= nextFaceLog)
         {
             nextFaceLog = now + 10000;
@@ -177,7 +181,7 @@ internal sealed unsafe partial class PvpCombatModule
         // Slipstream can still fall back to instant Fountain of Fire.
         if (Smn.HasCast(plan.Action) && ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null &&
             Smn.HoldCast(plan.Action, summonerStand.ElapsedMs,
-                DailyTiming.GetAdjustedCastTime(ActionType.Action, plan.Action, applyProcs: true)))
+                ActionManager.GetAdjustedCastTime(ActionType.Action, plan.Action, true)))
             return Blocked(plan.Action, 0, "移动中等待瞬发或站定", moving: true);
         if (plan.GuardedBio ? !StillGuardedBio(manager, plan) :
             !plan.SupportOnly && !GuardAllowsAction(plan.Action, plan.Enemy))

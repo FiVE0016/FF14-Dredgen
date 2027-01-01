@@ -117,8 +117,8 @@ internal sealed unsafe partial class PvpCombatModule
     private bool FocusDue(ActionManager* manager, uint action, long now)
     {
         if (nextSupplement.GetValueOrDefault(action) > now + 210 ||
-            data.GetExcelSheet<Skill>().GetRowOrDefault(action) is not { CooldownGroup: > 0 } row) return false;
-        var recast = DailyTiming.GetRecastGroupDetail(manager, row.CooldownGroup - 1);
+            data.GetExcelSheet<Skill>().GetRowOrDefault(action) is not { CooldownGroup: > 0 and <= 87 } row) return false;
+        var recast = manager->GetRecastGroupDetail(row.CooldownGroup - 1);
         return recast != null && recast->IsActive &&
             FocusDefense.Wait(focusPlan.Critical, true, recast->Total - recast->Elapsed);
     }

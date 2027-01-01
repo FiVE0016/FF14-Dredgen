@@ -86,15 +86,21 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (DuelBlocksPractice || ActionManager.MemberFunctionPointers.ClassifyTarget == null) return null;
         var range = automatic ? Math.Min(spec.Range, RotationRange((int)spec.Range)) : spec.Range;
+        var rescue = id == PvpPaladinPolicy.Guardian && !escapeGain.HasValue;
+        ulong focus = 0;
+        if (rescue && Preferences.Current.PvpGuardianFocusFirst)
+            (pinned, focus) = PvpGuardianLink.RescueTargets(pinned, automatic && IsDashEnemy(player, pinned), focusTarget());
         Span<Planner.Candidate> candidates = stackalloc Planner.Candidate[MaxDashContacts];
         var n = 0;
         foreach (var obj in objects.CharacterManagerObjects)
         {
             if (obj is not IPlayerCharacter { Address: not 0, IsTargetable: true, IsDead: false, CurrentHp: > 0 } ally ||
                 ally.EntityId == player.EntityId || !Dash.AllowsTarget(pinned, ally.GameObjectId) ||
-                !(Edge(player, ally) <= range) || id == 29066 && !InParty(ally) ||
+                !(Edge(player, ally) <= range) || id == PvpPaladinPolicy.Guardian && !InParty(ally) ||
+                rescue && automatic && !Dash.Rescue(Health(player), Health(ally), Preferences.Current.PvpDash) ||
                 ActionManager.ClassifyTarget((Character*)ally.Address) == ActionManager.TargetCategory.Enemy ||
                 !DashReach(player, id, ally, escaping: escapeGain.HasValue)) continue;
+            if (focus != 0 && ally.GameObjectId == focus) return ally;
             candidates[n++] = new(ally.GameObjectId, ally.Position, ally.CurrentHp);
             if (n == candidates.Length || pinned != 0) break;
         }
@@ -146,7 +152,13 @@ internal sealed unsafe partial class PvpCombatModule
         if (previewing || ActionManager.MemberFunctionPointers.AutoFaceTargetPosition == null) return false;
         manager->AutoFaceTargetPosition(&face);
         // Respect the game's auto-face setting. Never turn by writing rotation.
-        return Dash.Faces(origin, face, player.Rotation);
+        var aligned = Dash.Faces(origin, face, player.Rotation);
+#if JOURNAL
+        JournalMotion(Feed.DashTurn, "位移转向请求",
+            (kind == Kind.Backward ? "背向预计落点" : "面向位移方向") +
+            (aligned ? "，复核时朝向已符合" : "，复核时朝向未符合"));
+#endif
+        return aligned;
     }
 
     private void ObserveGuardianRequest(uint id, IPlayerCharacter player, long now)

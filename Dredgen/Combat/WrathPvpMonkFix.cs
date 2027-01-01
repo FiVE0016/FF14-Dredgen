@@ -14,7 +14,6 @@ internal sealed class WrathPvpMonkFix : IDisposable
     private const string Owner = "local.dredgen.wrath-pvp-monk";
     private const string Functions = "WrathCombo.CustomComboNS.Functions.CustomComboFunctions";
     private const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
-    private readonly DailyStartup daily;
     private readonly IDalamudPluginInterface pi;
     private readonly IFramework framework;
     private readonly IPluginLog log;
@@ -26,10 +25,9 @@ internal sealed class WrathPvpMonkFix : IDisposable
     internal ToolboxPreferences Preferences { get; }
     internal string Status { get; private set; } = "补丁已关闭。";
 
-    internal WrathPvpMonkFix(DailyStartup daily, IDalamudPluginInterface pi, ToolboxPreferences preferences,
+    internal WrathPvpMonkFix(IDalamudPluginInterface pi, ToolboxPreferences preferences,
         IFramework framework, IPluginLog log)
     {
-        this.daily = daily;
         this.pi = pi;
         this.framework = framework;
         this.log = log;
@@ -42,11 +40,11 @@ internal sealed class WrathPvpMonkFix : IDisposable
         if (disposed || sender.IsFrameworkUnloading) return;
         if (retryRemoval != 0 && (Environment.TickCount64 < retryRemoval || !Release())) return;
         var enabled = Preferences.Current.WrathPvpMonkFix;
-        if (!enabled || !daily.Ready || daily.Maintenance)
+        if (!enabled)
         {
             if (provider != null && !Release()) return;
             nextProbe = 0;
-            Status = !enabled ? "补丁已关闭。" : "等待 Daily 兼容检查完成或退出安装与更新模式。";
+            Status = "补丁已关闭。";
             return;
         }
         var now = Environment.TickCount64;

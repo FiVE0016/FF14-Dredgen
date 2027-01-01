@@ -15,7 +15,7 @@ internal sealed unsafe partial class PvpCombatModule
 
     private bool TryPhalanx(ActionManager* manager, IPlayerCharacter player, long now, ReadOnlySpan<uint> self)
     {
-        if (!Preferences.Current.PvpPaladinLimit || !InPvpFight ||
+        if (!Preferences.Current.PvpAutoLimit || !Preferences.Current.PvpPaladinLimit || !InPvpFight ||
             now < nextSupplement.GetValueOrDefault(Pld.Phalanx) ||
             LimitBreakController.Addresses.Instance.Value == 0) return false;
         var gauge = LimitBreakController.Instance();
@@ -121,6 +121,15 @@ internal sealed unsafe partial class PvpCombatModule
         state = recovering ? "悔罪回执延迟，骑士等待公共冷却。" :
             gcd > 0 ? "骑士等待公共冷却。" : "骑士等待技能就绪或目标进入有效范围。";
         return false;
+    }
+
+    private bool OffensiveSheltronReady(Field f, ReadOnlySpan<uint> self)
+    {
+        // Count from the centre of the paladin's circle, not melee range or the 15y threat scan.
+        var edge = f.OpenTarget is { IsDead: false, IsTargetable: true, CurrentHp: > 0 } enemy
+            ? Math.Max(0, Vector3.Distance(f.Player.Position, enemy.Position) - enemy.HitboxRadius)
+            : float.PositiveInfinity;
+        return Pld.SheltronReady(f.Hp, f.Player.ShieldPercentage, f.Combat, ShouldAvoidEngage, edge, self);
     }
 
     private bool PaladinSheltron(ActionManager* manager, IPlayerCharacter player, ulong visible, long now)

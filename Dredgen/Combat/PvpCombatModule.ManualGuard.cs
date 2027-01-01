@@ -25,7 +25,7 @@ internal sealed unsafe partial class PvpCombatModule
             var checkPlayers = (protect || track) && InPvpFight;
             var excludeDummies = Manual.ExcludeDummies(DuelBlocksPractice, cfg.PvpTargeting, RotationEnabled);
             if ((!checkPlayers && !excludeDummies) ||
-                !InPvp() || completed || !daily.Ready || daily.Maintenance ||
+                !InPvp() || completed ||
                 objects.LocalPlayer is not { Address: not 0, IsDead: false } player) return true;
 
             var queued = mode == ActionManager.UseActionMode.Queue && manager->ActionQueued &&

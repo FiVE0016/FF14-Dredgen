@@ -34,6 +34,10 @@ internal static class PvpAllLimits
         29415 or 29432 or 29485 or 29497 or 29515 or 29537 or 29553 or 29662 or
         29673 or 29678 or 39190 or 39215 or 41498 or 41502;
 
+    // Apply to DREDGEN suggestions and requests only. A manual LB can still
+    // unlock free finishers, so check the resolved action, never its parent.
+    internal static bool Allowed(bool enabled, uint action) => enabled || !IsLimit(action);
+
     // Only the three early-ending actions need timing data. Give Communio room
     // for its cast. Let Relentless Rush tick before using the optional stun.
     internal static bool Finish(uint id, int stacks, float remaining)

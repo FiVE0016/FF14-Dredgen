@@ -105,7 +105,7 @@ internal sealed unsafe partial class PvpCombatModule
             try { RefreshScene(now); }
             catch (Exception ex) { ResetMapFrame(); Report(ex); return; }
         }
-        if (client.IsLoggedIn && client.TerritoryType != 0 && daily.Ready && !daily.Maintenance &&
+        if (client.IsLoggedIn && client.TerritoryType != 0 &&
             !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51])
             wrathMode.Update(pi, log, now, client.IsPvP, CurrentJob);
         UpdateControl(now);
@@ -126,9 +126,13 @@ internal sealed unsafe partial class PvpCombatModule
         RefreshMapFrame(now);
         RefreshReview(now);
         RefreshProtection(now);
-        if (pendingObservation == 0 && now < nextTick && !cadence.Due(now)) return;
         try
         {
+            if (pendingObservation == 0 && now < nextTick && !cadence.Due(now))
+            {
+                ProbeCriticalHeal(now);
+                return;
+            }
             if (pendingObservation != 0)
             {
                 var action = pendingObservation;
@@ -142,7 +146,7 @@ internal sealed unsafe partial class PvpCombatModule
                 // Only a previously observed lock/cooldown boundary can wake us early.
                 // Never rescan the battlefield on a speculative wake-up.
                 if (!cadence.Due(now) || !RotationEnabled || !Preferences.Current.PvpFastCadence ||
-                    !InPvpFight || completed || !InPvp() || !daily.Ready || daily.Maintenance ||
+                    !InPvpFight || completed || !InPvp() ||
                     now < holdUntil || now < failedUntil || !CanQueryActions()) return;
                 var probe = ActionManager.Instance();
                 if (probe == null || !cadence.Released(probe->AnimationLock,
@@ -173,20 +177,33 @@ internal sealed unsafe partial class PvpCombatModule
             }
             if (yieldToSolver && !previewing)
             {
+                if (objects.LocalPlayer is { } paused) HealBlocked(paused, now, "外部接管");
                 state = WrathPauseStatus;
                 return;
             }
             var waitingForMount = WaitingForMount(now);
-            if (!Driving) return;
+            if (!Driving)
+            {
+                if (objects.LocalPlayer is { } idle) HealBlocked(idle, now, "未启用自动");
+                return;
+            }
             if (now < failedUntil)
             {
+                if (objects.LocalPlayer is { } failed) HealBlocked(failed, now, "接口暂停");
                 if (statsOwner != 0) diagnostics.Wait(RotationCheck.Unavailable);
                 return;
             }
             if (!loggedIn) return;
-            if (waitingForMount) { SprintWait(SprintBlock.Mount); return; }
+            if (waitingForMount)
+            {
+                if (objects.LocalPlayer is { } rider) HealBlocked(rider, now, "骑乘");
+                SprintWait(SprintBlock.Mount);
+                return;
+            }
             if (!InPvp() || completed)
             {
+                if (!completed && client.IsPvP && objects.LocalPlayer is { } unavailable)
+                    HealBlocked(unavailable, now, condition[ConditionFlag.Mounted] ? "骑乘" : "场景限制");
                 if (statsOwner != 0) diagnostics.Wait(condition[ConditionFlag.Mounted]
                     ? RotationCheck.Mounted : RotationCheck.Unavailable);
                 ResetMachinist();
@@ -195,8 +212,9 @@ internal sealed unsafe partial class PvpCombatModule
                     ? "骑乘中，下坐骑后自动继续。" : "等待进入 PvP 区域。";
                 return;
             }
-            if (!daily.Ready || daily.Maintenance || !ready() || !CanQueryActions())
+            if (!ready() || !CanQueryActions())
             {
+                if (objects.LocalPlayer is { } initializing) HealBlocked(initializing, now, "暂不可用");
                 if (statsOwner != 0) diagnostics.Wait(RotationCheck.Unavailable);
                 ResetMachinist();
                 burst.Reset();
@@ -262,6 +280,8 @@ internal sealed unsafe partial class PvpCombatModule
                     casting, manager->ActionQueued, locked, guarding, now < holdUntil, config.PvpWhileSheathed, scene.Duel))
             {
 #if JOURNAL
+                HealBlocked(player, now, guarding ? "防御中" : casting ? "咏唱中" : pausedBySheath ? "收刀暂停" :
+                    now < holdUntil ? "输入保护" : locked ? "动作锁" : manager->ActionQueued ? "技能队列" : "场景限制");
                 JournalPause(guarding ? "防御中" : casting ? "咏唱中" : pausedBySheath ? "收刀暂停" :
                     now < holdUntil ? "输入保护期" : locked ? "动作锁定" : "技能队列或场景限制");
 #endif
@@ -286,6 +306,7 @@ internal sealed unsafe partial class PvpCombatModule
             if (stats.Waiting(now, manager->LastHandledActionSequence))
             {
 #if JOURNAL
+                HealBlocked(player, now, "等待回执");
                 JournalPause("等待上次技能回执");
 #endif
                 if (statsOwner != 0) diagnostics.Wait(RotationCheck.Reply);
@@ -581,6 +602,8 @@ internal sealed unsafe partial class PvpCombatModule
         var visible = visibleTarget();
         if (hasSoftTarget())
         {
+            // An explicit cleanse or self-heal never uses a temporary target.
+            if (SelfOnlyRecovery(manager, player, now, condition[ConditionFlag.InCombat])) return;
             if (statsOwner != 0) diagnostics.Wait(RotationCheck.SoftTarget);
             SkipElixir(ElixirCheck.Busy);
             sprintWindow.Reset();
@@ -608,7 +631,9 @@ internal sealed unsafe partial class PvpCombatModule
             var self = storage[..CopyStatuses(player, storage)];
             if (!PvpAbilityPolicy.Incapacitated(self) && TryExecutionDefense(manager, player, now, self, default)) return;
         }
-        if (warning.Source != 0 && TrySurvival(manager, player, now, warning, !combat)) return;
+        // Resolve survival before scanning for drinkers, pursuit, rest, movement or attacks.
+        if ((combat || warning.Source != 0) && TrySurvival(manager, player, now, warning, !combat)) return;
+        if (!combat && warning.Source == 0 && SelfOnlyRecovery(manager, player, now, false)) return;
         Field? observed = null;
         if (CanTrackElixir && PvpTargetPolicy.BasicAttack(player.ClassJob.RowId) != 0)
         {
@@ -618,7 +643,6 @@ internal sealed unsafe partial class PvpCombatModule
         }
         else EndElixirPursuit();
         if (warning.Source == 0 && pursuitId == 0 && RotationEnabled && TryElixir(manager, player, now)) return;
-        if (combat && warning.Source == 0 && TrySurvival(manager, player, now)) return;
         if ((AllSkills || player.ClassJob.RowId == War.Job) && warriorTiming.YieldAttack(now))
         {
             if (statsOwner != 0) diagnostics.Wait(RotationCheck.ExternalReply);

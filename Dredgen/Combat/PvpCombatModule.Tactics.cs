@@ -50,7 +50,7 @@ internal sealed unsafe partial class PvpCombatModule
         {
             var config = Preferences.Current;
             if (!config.PvpFocusFire || !(RotationEnabled || config.PvpTargeting) || !client.IsPvP ||
-                client.TerritoryType == Den || !InPvp() || !daily.Ready || daily.Maintenance ||
+                client.TerritoryType == Den || !InPvp() ||
                 objects.LocalPlayer is not { IsDead: false, CurrentHp: > 0 } player || party.Length < 2)
             {
                 StopFocus();

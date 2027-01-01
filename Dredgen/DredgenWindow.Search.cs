@@ -5,7 +5,8 @@ namespace LocalToolkit;
 
 internal sealed partial class DredgenWindow
 {
-    private sealed record SearchRoute(FeatureSearch.Entry Index, Page Page, HelpTopic? Topic, uint Job = 0)
+    private sealed record SearchRoute(FeatureSearch.Entry Index, Page Page, HelpTopic? Topic, uint Job = 0,
+        bool IsGuide = false)
     {
         internal string Title => Index.Title;
         internal string Path => Index.Path;
@@ -52,6 +53,8 @@ internal sealed partial class DredgenWindow
     private static SearchRoute[] BuildCatalog()
     {
         var items = new List<SearchRoute>();
+        items.Add(new(FeatureSearch.Index(GuideTitle, "主菜单", "入门 快速上手 /dredgen guide"),
+            Page.Jobs, null, IsGuide: true));
         foreach (var (page, _, _, title, subtitle) in Navigation)
             items.Add(new(FeatureSearch.Index(title, "主菜单", subtitle), page, null));
         foreach (var topic in Topics)
@@ -106,7 +109,8 @@ internal sealed partial class DredgenWindow
         if ((uint)index >= (uint)matches.Length) return;
         var previous = search;
         var result = matches[index];
-        if (result.Topic is { } topic)
+        if (result.IsGuide) OpenGuide();
+        else if (result.Topic is { } topic)
         {
             Visit(topic);
             if (result.Job != 0) MaintenancePanel.PreviewSearchJob(topic, result.Job, combat.CurrentJob);

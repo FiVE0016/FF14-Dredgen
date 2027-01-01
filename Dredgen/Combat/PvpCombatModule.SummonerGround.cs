@@ -76,7 +76,7 @@ internal sealed unsafe partial class PvpCombatModule
         var config = Preferences.Current;
         Span<uint> own = stackalloc uint[64];
         var self = own[..CopyStatuses(player, own)];
-        var limit = config.PvpSummonerLimit && !PvpAbilityPolicy.Low(player.CurrentHp, player.MaxHp, 20) &&
+        var limit = config.PvpAutoLimit && config.PvpSummonerLimit && !PvpAbilityPolicy.Low(player.CurrentHp, player.MaxHp, 20) &&
             now >= nextSupplement.GetValueOrDefault(Smn.Bahamut) &&
             SummonerLimitFull(self);
         if (!limit && (duel || cometWindow.ElapsedMs < 1000 || now < nextSupplement.GetValueOrDefault(Smn.Comet)))

@@ -24,7 +24,7 @@ internal sealed unsafe partial class PvpCombatModule
                 { CastType: 3, Range: 12, EffectRange: 12, CooldownGroup: 1, ActionCategory.RowId: 3 } row ||
             !IsHostile(row, Mch.Job, true) || ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null)
             return false;
-        var recast = DailyTiming.GetRecastGroupDetail(manager, row.CooldownGroup - 1);
+        var recast = manager->GetRecastGroupDetail(row.CooldownGroup - 1);
         if (recast == null || (recast->IsActive && recast->Total > recast->Elapsed) ||
             manager->GetAdjustedActionId(id) != id) return false;
 

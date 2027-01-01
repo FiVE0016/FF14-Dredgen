@@ -52,9 +52,69 @@ internal static class SelectedTargetTests
             !turn.BetterTurnThan(default, true, 580, true, 5, -1),
             "selection cannot turn past reach or a blocking action status");
 
+        AutomaticTargets(check);
+        GuardResumption(check);
         Elixir(check);
         Coverage(check);
         Support(check);
+    }
+
+    private static void AutomaticTargets(Action<bool, string> check)
+    {
+        var close = new Rank(50000, false, 1, 1).AttackProfile(0, 1, 60000, true);
+        foreach (var height in new[] { 12f, -12f })
+        {
+            var ledge = new Rank(14000, false, .5f, 2, Focus: 4).AttackProfile(height, 11, 60000, true);
+            check(close.BetterThan(ledge, false) && !ledge.BetterThan(close, false) &&
+                close.PreferTurnOver(ledge, false) && ledge.BetterThan(default, false),
+                "a close contact outranks a different floor, without excluding the only viable target");
+            check(!close.PreferTurnOver(ledge with { Current = true }, true) &&
+                !close.BetterThan(ledge with { Lethal = true }, false) &&
+                !close.PreferTurnOver(ledge with { Lethal = true }, false),
+                "a verified kill or explicit choice is not displaced by a nearby turn");
+        }
+        var focus = new Rank(42000, false, 3, 3, Focus: 5, Team: 2).AttackProfile(0, 3, 60000, true);
+        var low = new Rank(15000, false, 5, 4).AttackProfile(1, 5, 60000, true);
+        var hurt = new Rank(24000, false, 6, 5, Focus: 3).AttackProfile(0, 6, 60000, true);
+        var shield = new Rank(EffectiveHp(9000, 60000, 30, .8), false, 2, 6)
+            .AttackProfile(0, 2, 60000, true);
+        check(low.BetterThan(hurt, false) && hurt.BetterThan(focus, false) &&
+            !low.Lethal && focus.BetterThan(shield, false) && shield.Pressure == 0,
+            "effective health distinguishes critical, injured and shielded targets without inventing lethal hits");
+        check(!low.AttackProfile(1, 5, 60000, false).BetterThan(focus, false) &&
+            !low.BetterThan(focus with { Elixir = true }, false) &&
+            !low.BetterThan(focus with { Current = true }, true),
+            "respect execute, elixir and selected-target preferences");
+    }
+
+    private static void GuardResumption(Action<bool, string> check)
+    {
+        var watch = new LocalToolkit.PvpGuardWatch();
+        watch.Observe(7, 19, 1000, false);
+        check(watch.LastEnd(7) == 0, "a first clear observation is not a Guard end");
+        watch.Observe(7, 19, 1050, true);
+        var local = new LocalToolkit.PvpOffensePolicy.Retry();
+        var retry = new LocalToolkit.PvpTargetRetry();
+        var aim = new LocalToolkit.PvpTargetRetry.Aim(7, 3, 1, default, default);
+        local.Block(1100, 7, 29058, default, default, 563);
+        retry.Resolve(1080, aim, new(1100, 29058, 1, 563));
+        check(local.Hold(1120, 7, 29058, default, default, watch.LastEnd(7)) &&
+            retry.Check(1120, 7, 3, 1, default, default, guardEnded: watch.LastEnd(7)) ==
+                LocalToolkit.PvpTargetRetry.Decision.Unavailable, "active Guard cannot reopen old failures");
+        watch.Observe(7, 19, 1150, false);
+        var ended = watch.LastEnd(7);
+        check(ended == 1150 && !local.Hold(1150, 7, 29058, default, default, ended) &&
+            retry.Check(1150, 7, 3, 1, default, default, guardEnded: ended) ==
+                LocalToolkit.PvpTargetRetry.Decision.Allow, "immediately recheck availability after Guard");
+        local.Block(1100, 7, 29058, default, default, 562);
+        retry.Resolve(1080, aim, new(1100, 29058, 2, 566));
+        check(local.Hold(1160, 7, 29058, default, default, ended) &&
+            retry.Check(1160, 7, 3, 1, default, default, guardEnded: ended) ==
+                LocalToolkit.PvpTargetRetry.Decision.Distance, "Guard end cannot clear range or sight failures");
+        retry.Resolve(1160, aim, new(1170, 29058, 3, 563));
+        watch.Observe(7, 19, 1190, false);
+        check(retry.Check(1190, 7, 3, 1, default, default, guardEnded: watch.LastEnd(7)) ==
+            LocalToolkit.PvpTargetRetry.Decision.Unavailable, "a continued clear observation cannot erase newer failures");
     }
 
     private static void Elixir(Action<bool, string> check)

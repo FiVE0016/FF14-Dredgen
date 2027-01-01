@@ -8,27 +8,32 @@ void Check(bool ok, string label)
     checks++;
 }
 
-var clocks = new LocalToolkit.PersonalRecasts();
-foreach (var (action, duration) in new[] { (29055u, 5000), (29056u, 4000), (29711u, 1000) })
+if (args is ["--feedback"])
 {
-    clocks.Reset();
-    clocks.Request(action, 77, 200, duration);
-    clocks.Reply(action, 99, 250, 0);
-    Check(clocks.Remaining(action, 300) == 0, "unrelated sequence never starts cooldown");
-    clocks.Reply(action, 77, 320, 565);
-    clocks.Reply(action, 77, 350, 0);
-    Check(clocks.Remaining(action, 360) == 0, "failed request never counts");
-    clocks.Request(action, 78, 500, duration);
-    clocks.Reply(action, 78, 700, 0);
-    Check(clocks.Remaining(action, 710) == duration - 210, "current recast from request, only on confirmation");
-    Check(clocks.Remaining(action, 500 + duration) == 0, "timer ends without extra latency");
-    clocks.Reset();
-    Check(clocks.Remaining(action, 730) == 0, "reset on zone change");
+    AbilityTests.Run(Check);
+    SelfHealTests.Run(Check);
+    MatchTests.Run(Check);
+    AllLimitsTests.Run(Check);
+    FullRotationTests.Run(Check);
+    SelectedTargetTests.Run(Check);
+    RecoveryAndRetryTests.Run(Check);
+    GuardWatchTests.Run(Check);
+    PvpApproachTests.Run(Check);
+    PvpDisplacementPolicyTests.Run(Check);
+    PvpChitenChecks.Run(Check);
+    PaladinTests.Run(Check);
+    MachinistTests.Run(Check);
+    ToolAdvanceTests.Run(Check);
+    ControlTests.Run(Check);
+    Console.WriteLine($"DREDGEN feedback checks passed: {checks}");
+    return;
 }
+
 DancerReceiptTests.Run(Check);
 JobTimingTests.Run(Check);
 SageTiming52Tests.Run(Check);
 Healing52Tests.Run(Check);
+SelfHealTests.Run(Check);
 Offense52Tests.Run(Check);
 Tactics52Tests.Run(Check);
 ThreatCatalogTests.Run(Check);

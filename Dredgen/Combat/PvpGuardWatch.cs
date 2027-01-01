@@ -63,6 +63,11 @@ internal sealed class PvpGuardWatch
     internal bool Pending(uint id, long now) => windows.TryGetValue(id, out var w) &&
         w.Used > 0 && w.Ended < w.Used && now - w.Used is >= 0 and <= BridgeMs;
 
+    // A real transition can invalidate an earlier "unavailable" result.
+    // Neither a first clear observation nor a pending Guard is a transition.
+    internal long LastEnd(uint id) => windows.TryGetValue(id, out var w) && !w.Active &&
+        w.Used <= w.Ended && w.LastGuard > 0 && w.Ended - w.LastGuard is >= 0 and <= 450 ? w.Ended : 0;
+
     internal void Prune(long now)
     {
         foreach (var (id, w) in windows)

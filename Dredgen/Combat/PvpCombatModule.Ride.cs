@@ -186,6 +186,10 @@ internal sealed unsafe partial class PvpCombatModule
     private bool SendRotationAction(ActionManager* manager, ActionType type, uint id, ulong target,
         Vector3* point = null, uint extra = 0)
     {
+        // Recheck at dispatch for both targeted and ground requests. Direct
+        // hotbar input never goes through this plugin submission path.
+        if (type == ActionType.Action && !Preferences.Current.PvpAutoLimit &&
+            (PvpAllLimits.IsLimit(id) || PvpAllLimits.IsLimit(manager->GetAdjustedActionId(id)))) return false;
         bool Send() => point == null ? manager->UseAction(type, id, target) :
             manager->UseActionLocation(type, id, target, point, extra, 0);
 #if JOURNAL

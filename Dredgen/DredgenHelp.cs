@@ -54,7 +54,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpPreferSelected = new(
         "手动目标优先（敌人和队友）",
-        "以目标栏当前选中的对象为准。改选立即生效，取消选择后恢复自动判断。默认关闭。",
+        "以目标栏当前选中的对象为准。改选立即生效，取消选择后恢复自动判断。默认开启。",
         [
             "选中可攻击的敌人后，按键选敌和自动循环先打它。即使其他敌人正在使用军用圣灵药也不抢目标。仍检查防御、无敌、射程、视线和技能条件。",
             "选中队友后，自动循环优先把适用的增益、护盾和治疗给他。保留原有血量条件和舞伴。贤者的心关会兼顾手选目标与队友的受伤程度。攻击技能继续自动选敌，不抢目标栏。",
@@ -85,7 +85,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpRotation = new(
         "PvP 自动循环总开关",
-        "进入正式 PvP 对局或可攻击的单挑时按设置出招。进入狼狱停船场、单挑结束或暂时失去操作条件时暂停出招。默认需要拔刀。",
+        "进入正式 PvP 对局或可攻击的单挑时按设置出招。进入狼狱停船场、单挑结束或暂时失去操作条件时暂停出招。新配置收刀时也会出招。",
         [
             "在主窗口或战斗小窗关闭自动循环总开关，或输入 /dredgen stop、/ltpvp stop，可停止运行中或等待恢复的循环。停止时会清除待执行的一键请求和追击。",
             "重新开启可用总开关、/dredgen start 或 /ltpvp on。旧宏 off、toggle、模式切换和其他插件的关闭请求均不能停止循环。启动和停止不会改写已保存的设置。",
@@ -97,7 +97,7 @@ internal static partial class ToolboxHelp
             "净化、防御、自愈和补充技能可单独设置。魔弹射手和星遁天诛的应对方式可在「生存与移动 → 斩杀自救」调整。全职业自动技能开启时，连按普通输出键优先执行自动循环。",
             "防御、死亡、切图或骑乘时暂停。开启「收刀时也自动循环」后，收刀无法暂停。输入 /ltpvp status 可查看状态。",
         ],
-        Scope: "位移默认手动按键。在「生存 → 移动与休整」可开启「位移加入自动循环」。骑士、战士和召唤师可分别关闭自动极限技。召唤师还可单独关闭自动彗星。机工士开启全部攻击后可自动放置炮塔和使用魔弹射手。狼狱木人练习需要另行勾选。",
+        Scope: "在「生存 → 移动与休整」可关闭「位移加入自动循环」。骑士、战士和召唤师可分别关闭自动极限技。召唤师还可单独关闭自动彗星。机工士开启全部攻击后可自动放置炮塔和使用魔弹射手。狼狱木人练习需要另行勾选。",
         Commands: ["/dredgen", "/dredgen quick", "/dredgen start", "/dredgen stop", "/ltpvp on", "/ltpvp stop", "/ltpvp status", "/ltpvp stats"]);
 
     internal static readonly HelpTopic PvpControlHelp = new(
@@ -120,11 +120,23 @@ internal static partial class ToolboxHelp
          "可在「职业」页查看协调状态。未安装 WrathCombo、接口未就绪、版本未验证或手动撤销时，DREDGEN 仍能独立运行。",
          "这里只协调自动循环。WrathCombo 自定义按键和其他插件的独立操作仍可能生效。"]);
 
+    internal static readonly HelpTopic PvpAutoLimit = new(
+        "自动极限技（全职业 LB）", "关闭后保留极限槽，可随时自己按技能。自动循环、一键连招和推荐都跳过耗槽技能。",
+        ["在职业页或战斗小窗调整。也可输入 /dredgen lb off 关闭、/dredgen lb on 开启、/dredgen lb status 查看。",
+         "开启后仍检查职业设置、位移条件、目标与时机。关闭不会取消已发出的请求，也不会禁用手动释放后不耗槽的后续招式。"],
+        Scope: "仅影响 DREDGEN。");
+
+    internal static readonly HelpTopic PvpGuardianFocusFirst = new(
+        "卫护优先焦点队友", "骑士卫护救人时，优先保护符合条件的焦点队友。默认开启。",
+        ["明确选中的友方优先。国服卫护发动距离上限为 10 米。焦点不可保护时，继续查找其他有效队友。自动保护仍受血量、距离和位移设置限制。",
+         "向队友撤离时仍按落点选择。进攻用圣盾阵会核对近身敌人和撤退状态，低血量自保单独判断。"],
+        Scope: "职业策略 → 骑士");
+
     internal static readonly HelpTopic PvpAllSkills = new(
         "全职业自动技能",
         "默认开启。DREDGEN 在自动循环、一键连招和仅推荐中使用本地职业策略，独立检查技能和目标。",
         [
-            "所有位移默认需手动按键，包括猛攻、调停和位移极限技。要让循环主动使用，请在「生存 → 移动与休整」开启「位移加入自动循环」。",
+            "默认允许自动位移，包括猛攻、调停和位移极限技。要自行掌握位移，请在「生存 → 移动与休整」关闭「位移加入自动循环」。",
             "按变招后的实际技能判断。回避跳跃后的天龙点睛、三印自在期间的土遁之术仍可参与循环。冲刺和速度之星沿用已有设置。",
             "会根据战况支援队友或消耗极限槽施放极限技。",
             "自动循环下，舞者在战斗中也会为体力不超过一半的本人舞伴尝试治疗之华尔兹，不会更换已有舞伴。学者只展开自己施加的效果。",
@@ -243,7 +255,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpWhileSheathed = new(
         "收刀时也自动循环",
-        "允许所有职业的 PvP 自动循环在收刀时继续工作。默认关闭。开启后即使没有选中敌人，靠近有效目标也可能主动开战。",
+        "允许所有职业的 PvP 自动循环在收刀时继续工作。默认开启。开启后即使没有选中敌人，靠近有效目标也可能主动开战。",
         [
             "本项会保存。总开关可以在登录时自动开启，也可以用 /ltpvp on 手动开启。",
             "收刀时沿用当前选敌和手动优先设置，目标栏为空时仍保持为空。进入战斗后，已启用的生存和补充技能也能在收刀时使用。",
@@ -253,7 +265,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpMachinistAllAttacks = new(
         "机工士自动使用全部攻击技能",
-        "允许机工士 PvP 自动循环根据战况从全部攻击技能中选择。默认关闭。开启后可能消耗极限槽或击退敌人。",
+        "允许机工士 PvP 自动循环根据战况从全部攻击技能中选择。默认开启。开启后可能消耗极限槽或击退敌人。",
         [
             "先启用当前加载的 PvP 自动循环。DREDGEN 会按技能状态和施放时机补充常规攻击，也会判断何时引爆野火。",
             "毒菌冲击只有 12 米射程，钻头、空气锚和回转飞锯为 25 米。推进这四段时无需对手先交防，仍会核对当前防御、无敌和伤害转移。",
@@ -279,9 +291,9 @@ internal static partial class ToolboxHelp
         Scope: "适用于 WrathCombo 1.0.4.29。独立于自动循环开关，不修改 WrathCombo 设置。");
 
     internal static readonly HelpTopic PvpMachinistAdvance = new(
-        "工具链快速推进", "自动战斗中工具充能已满或距满层不超过 2.5 秒时，优先在原地用掉毒菌冲击。默认开启。",
+        "工具链快速推进", "自动战斗中，工具有可用次数且毒菌冲击已就绪时，按分析、野火和过热状态决定是否提前推进。默认开启。",
         ["需要开启机工士「自动使用全部攻击技能」。保留手选、圣灵药和斩杀顺序，12 米内无合法目标就继续远程循环，不会主动靠近。",
-         "快速推进或分析仅剩一层时，避免给毒菌追加分析。空气锚实际启动后重新选敌。关闭本项同时停用借防御推进，恢复原分析分配。"],
+         "开启快速推进后不主动给毒菌追加分析。空气锚实际启动后重新选敌。关闭本项同时停用借防御推进，恢复原分析分配。"],
         Scope: "职业策略 → 机工士");
 
     internal static readonly HelpTopic PvpMachinistGuardAdvance = new(
@@ -328,7 +340,7 @@ internal static partial class ToolboxHelp
         "默认开启。骑士进入战斗且极限槽已满时，正式对局根据自身和小队成员的血量判断是否使用列阵，狼狱单挑只看自身血量。",
         [
             "自身血量不超过 40% 时尝试列阵。即使自身血量更高，15 米内至少有两名其他存活的小队成员血量不超过 50% 时也会尝试列阵。已有列阵或神圣领域的队员不计入人数。",
-            "卫护和调停需另开「位移加入自动循环」才会自动使用。开启「全职业自动技能」时，DREDGEN 会检查列阵后的连段。",
+            "卫护和调停遵循「位移加入自动循环」。开启「全职业自动技能」时，DREDGEN 会检查列阵后的连段。",
         ],
         Scope: "设置会保存。狼狱木人练习不触发自动列阵。想自己掌握列阵时机时，关闭本项即可。");
 
@@ -356,26 +368,26 @@ internal static partial class ToolboxHelp
         "允许自动循环攻击狼狱木人",
         "在狼狱停船场的决斗区外允许自动循环选择木人。默认关闭。",
         [
-            "勾选本项后选择循环模式。DREDGEN 独立选技，无需 WrathCombo。默认需拔刀，开启「收刀时也自动循环」后靠近木人也可能开始。",
+            "勾选本项后选择循环模式。DREDGEN 独立选技，无需 WrathCombo。开启「收刀时也自动循环」后靠近木人也可能开始。",
             "只对决斗区外的木人练习。DREDGEN 练习时禁用位移和极限技，可切至仅推荐观察选技。",
             "只想手动测试时，开启按键选敌即可，无需开启本项或自动循环。",
         ],
         Scope: "自动模式进入狼狱停船场暂停出招，练习前请在决斗区外输入 /dredgen start。单挑时即使勾选本项也不会自动选择木人。");
 
-    private const string PvpCombatOnly = "设置会保留。对战中按当前循环模式检查，一键连招需按键，推荐模式只提示。默认需要拔刀，勾选「收刀时也自动循环」后收刀时也能使用。防御期间暂停出招。";
+    private const string PvpCombatOnly = "设置会保留。对战中按当前循环模式检查，一键连招需按键，推荐模式只提示。关闭「收刀时也自动循环」后需拔刀。防御期间暂停出招。";
 
     internal static readonly HelpTopic PvpAutoPurify = new(
         "自动净化",
         "受到眩晕、沉默、冻结或自然的奇迹影响时，优先尝试净化。默认开启。",
         [
-            "每次需要 2000 MP，附近没有敌人时也能使用。其他异常状态不会触发此项。",
+            "每次需要 2000 MP。对局开场尚未进入战斗或临时选中目标时，仍可对自己使用。其他异常状态不会触发此项。",
             "净化优先于自动防御和自愈。想手动保留净化时可取消勾选。",
         ],
         Scope: PvpCombatOnly);
 
     internal static readonly HelpTopic PvpAutoGuard = new(
         "自动防御",
-        "自身 HP 降到设定比例时尝试使用防御。默认关闭。",
+        "自身 HP 降到设定比例时尝试使用防御。默认开启。",
         [
             "勾选后可以调节「防御触发血量」，默认值为 25%。还可以单独开启「血量骤降时提前防御」。",
             "魔弹点名时可提前防御。忍者的星遁天诛能穿透防御，遇到天诛可优先自愈。进入防御状态后，循环会等到防御结束再出招。",
@@ -391,7 +403,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpBurstGuard = new(
         "血量骤降时提前防御",
-        "需要先开启「自动防御」。近 1 秒内净损失至少 20% 的最大 HP，且当前剩余 HP 不超过 55% 时，尝试提前使用防御。默认关闭。",
+        "需要先开启「自动防御」。近 1 秒内净损失至少 20% 的最大 HP，且当前剩余 HP 不超过 55% 时，尝试提前使用防御。默认开启。",
         [
             "例如 1 秒内从 75% 降到 55% 就满足条件。如果途中受到治疗，按治疗后的净掉血量判断。",
             "原有「防御触发血量」仍然有效。即使掉血较慢，降到设定比例时也会尝试防御。",
@@ -432,23 +444,24 @@ internal static partial class ToolboxHelp
         "自动自愈",
         "自身 HP 降到设定比例时尝试使用自愈。默认开启，每次需要 2000 MP。",
         [
-            "无需选中敌人，附近没有敌人时也能自愈。勾选后可以调节「自愈触发血量」。",
+            "全职业共用。移动、撤退、临时选中其他目标或没有敌人时都能对自己使用。勾选后可以调节「自愈触发血量」。",
+            "达到自愈血线且不超过半血时，在输出间隙独立复查，优先于追击、冲刺和普通攻击。仍会等待手动操作、动作锁、读条和防御结束。",
             "自愈只恢复自己的 HP。「斩杀自救」可在魔弹点名而防御不可用时或受到忍者威胁时提前自愈。",
         ],
-        Scope: PvpCombatOnly);
+        Scope: "正式 PvP 对局和狼狱单挑。自动循环中，脱战移动或紧急残血时也检查自愈。遵守收刀设置。");
 
     internal static readonly HelpTopic PvpHealThreshold = new(
         "自愈触发血量",
         "按自身剩余 HP 占最大 HP 的比例判断。默认 65%，可调范围为 10% 至 90%。",
         ["开启「自动自愈」后拖动滑块，松开时保存。调高数值可以更早自愈，也可能更快消耗 MP。"],
-        Scope: PvpCombatOnly);
+        Scope: "正式 PvP 对局和狼狱单挑。自动循环中，脱战移动或紧急残血时也检查自愈。遵守收刀设置。");
 
     internal static readonly HelpTopic PvpSmartRecovery = new(
         "集火保命与自愈省蓝",
         "默认开启。全职业自动技能下，尽量保留魔力应对集火。正式对局与单挑生效。",
         [
             "常规自愈按自动自愈开关和血量上限判断。战况平稳、8 米内无敌人、体力高于 80%、缺血不足 9600 且魔力少于 8000 时暂缓自愈，每轮重查。",
-            "多人攻击或锁定、近身受压或态势不明时不省蓝。被集火且体力不超过 50% 时，上一次自愈获确认后可提前复查下一次自愈。「斩杀自救」可单独设置。",
+            "多人攻击或锁定、近身受压或态势不明时不省蓝。达到自愈血线且不超过半血时，优先自救并提前复查下一次自愈。「斩杀自救」可单独设置。",
             "黑魔近身受集火时优先检查磁暴，异言的充能与回血策略可在「职业 → 黑魔法师」中调整。部分职业会优先检查有回复效果的攻击。命中或回血前不预支回复量。",
             "关闭后恢复原有自愈节奏和职业选技顺序。不会开启已关闭的净化、防御或自愈。",
         ],
@@ -480,7 +493,7 @@ internal static partial class ToolboxHelp
         "按键智能位移",
         "默认开启。你按下位移技能时，DREDGEN 为这次施放选择目标或方向。无需开启自动循环或普通按键选敌。",
         [
-            "手动选中目标时只对它使用，不合适或超距时不换人。定向位移朝目标方向走技能规定的距离，可能越过目标。缩地尝试落在目标脚下。",
+            "手动选中目标时只对它使用，不合适或超距时不换人。没有指定友方时，骑士可优先卫护符合条件的焦点队友。定向位移朝目标方向走技能规定的距离，可能越过目标。缩地尝试落在目标脚下。",
             "没有手选目标时，调停、猛攻、后跃射击、移转等需要敌方目标的技能找当前 HP 最少的可攻击敌人。卫护、轻身步法找当前 HP 最少的可支援队友。按实际数值排序，不计护盾和血量百分比。",
             "神翼、以太步、蛇行优先选敌人最少的方向，再选该方向上最远的可达队友。以自己为中心，统计朝向队友的 90 度扇形内、30 米以内的敌人。",
             "前冲步、回避跳跃、缩地等在 32 个方向里评估落点，尽量远离敌群及最近的敌人，并检查地形。附近没有敌人时，保留原方向或手动选地。",
@@ -496,7 +509,7 @@ internal static partial class ToolboxHelp
 
     internal static readonly HelpTopic PvpAutoDash = new(
         "位移加入自动循环",
-        "默认关闭。开启后，PvP 自动循环可按下方条件突进、保护队友或撤离。关闭后，所有位移都由你按键，包括位移极限技。",
+        "默认开启。PvP 自动循环可按下方条件突进、保护队友或撤离。关闭后，所有位移都由你按键，包括位移极限技。",
         [
             "独立于「按键智能位移」和「补充职业能力技」。手选目标不合适时不改选。自动施放还会检查职业条件、防御保护和游戏可用性。",
             "正式对局和狼狱单挑生效，位移极限技还需「全职业自动技能」。单挑只攻击本场对手，狼狱木人沿用练习规则。",
@@ -584,8 +597,8 @@ internal static partial class ToolboxHelp
         "默认开启。对战中缺少 HP 或 MP 时，站定且周围 25 米没有存活的敌人，连续满足 1 秒后尝试施放。",
         [
             "只要移动或有敌人靠近就重新计时。墙后、防御中以及暂时无法选中的敌人也会检查。满血满蓝时不用。",
-            "忽略已识别的战术水晶、木人、景山和黑陆行鸟的羽毛。仍会检查能造成伤害或控制的敌对机关。",
-            "军用圣灵药需要咏唱 4.5 秒，受到敌人攻击可能中断。DREDGEN 不会锁定移动，想取消时可直接移动。",
+            "按实际空间距离检查，忽略已识别的战术水晶、冰石、木人、景山和黑陆行鸟的羽毛。仍会检查能造成伤害或控制的敌对机关。",
+            "站定准备期间优先完成休整，移动可取消。军用圣灵药需要咏唱 4.5 秒，受到敌人攻击可能中断。DREDGEN 不会锁定移动，想取消时可直接移动。",
         ],
         Scope: "遵循 PvP 循环总开关和收刀设置。无需进入战斗。狼狱停船场和 PvE 不触发。");
 
@@ -773,7 +786,7 @@ internal static partial class ToolboxHelp
          "开启本项时钐镰客会尝试先向同一目标挂斩首令。召唤一般先用毁绝，再用下一次坏死爆发。爆发窗口、斩杀或打断时可提前使用。"], Scope: TacticalScope);
 
     internal static readonly HelpTopic PvpSmartLimit = new(
-        "极限技时机", "根据职业条件选择能发挥极限技作用的目标。",
+        "极限技时机", "只调整释放时机。想手动释放，请在「职业」关闭「自动极限技（全职业 LB）」。",
         ["例如忍者优先半血以下目标，武士识别自己的标记，骑士遭多人攻击时可提前列阵。保留各职业开关与满槽检查。",
          "舞者核对近身敌人和视线，行列舞获确认后只尝试追击本人诱惑且预计赶得上的目标。保留手选、圣灵药、净化和紧急自救优先，不为追击自动前冲。",
          "开启连段免等交防时，刃舞追击可免等历史交防，仍核对当前防御和无敌。追击请求不保证命中或延长。"], Scope: TacticalScope);
@@ -886,7 +899,7 @@ internal static partial class ToolboxHelp
         "本场或上一场自动循环统计",
         "输入 /ltpvp stats 或打开「统计」，查看 DREDGEN 尝试、确认、拒绝、未确认、命中人次和伤害。",
         [
-            "在「战斗统计」里刷新并选择一场本机记录，点「导出匿名 ZIP」。用「定位压缩包」找到文件，手动分享这一个 ZIP 即可。记录按开场计时，不附原始日志与玩家身份。",
+            "输入 /dredgen export 或从战斗小窗进入「战斗统计」，选择一场本机记录，点「导出匿名 ZIP」。用「定位压缩包」找到文件，手动分享这一个 ZIP 即可。可查看自愈判断、移动状态和治疗效果。记录按开场计时，不附原始日志与玩家身份。",
             "本地拒绝表示提交失败。游戏拒绝记录支持原版 BossMod 7.5.8.25、7.5.8.26、7.5.8.29 和 Reborn 7.5.8.37、7.5.8.39。读条取消或缺少回执时记为未确认。",
             "循环检查按次数统计。同一次停顿可能被检查多次，推荐变化、重新选敌和图标变化均不代表已施放技能。",
             "复盘时请区分 DREDGEN 自动提交、技能请求、游戏确认、伤害效果回执和目标效果确认。伤害回执无法单独证明目标实际扣除了多少 HP。",
@@ -895,7 +908,7 @@ internal static partial class ToolboxHelp
             "战士的原初的怒号不直接造成伤害。极限槽旁单独显示收到禁防效果的敌方人次，以及已收到效果回执的次数和已确认的自动怒号次数。怒震单独计算伤害。",
             "极限槽显示采样期间的峰值和累计满槽时间。军用圣灵药显示需要恢复时最长连续安全站定时间和每种判断的检查次数。同一段移动会被多次检查，实际施放请看技能表的确认次数。",
         ],
-        Scope: "主表只统计 DREDGEN 自动提交的对战技能。「高威力技能与防御」按技能和序号匹配正伤害回执，另列手动和其他插件请求。只有观察到防御状态才估计重叠，无法据此确定实际减伤。狼狱单挑按场统计，木人练习不计入。结算或离场时写入卫月日志，面板保留最近一场至下次加载。",
+        Scope: "主表合计 DREDGEN 自动循环和一键连招提交的对战技能。「高威力技能与防御」按技能和序号匹配正伤害回执，另列手动和其他插件请求。只有观察到防御状态才估计重叠，无法据此确定实际减伤。狼狱单挑按场统计，木人练习不计入。结算或离场时写入卫月日志，面板保留最近一场至下次加载。",
         Commands: ["/ltpvp stats"]);
 
     internal static readonly HelpTopic WrathPvpMonkFix = new(
@@ -920,14 +933,14 @@ internal static partial class ToolboxHelp
             ("快捷操作与界面", [SearchGuide, FavoritesGuide, Appearance, MouseClickThrough, QuickPanel, CopyToggle, PvpRotation]),
             ("职业与技能",
             [
-                PvpControlHelp, PvpCombo, PvpPauseWrath, PvpAllSkills, JobPreview,
+                PvpControlHelp, PvpCombo, PvpPauseWrath, PvpAllSkills, PvpAutoLimit, JobPreview,
                 PvpWhiteMageStableCast, PvpWhiteMageCureArea, PvpWhiteMageMiracle,
                 PvpBlackMageArea, PvpBlackMageElements, PvpBlackMageDrain,
                 PvpViperLimit, PvpNinjaNinjutsu, PvpNinjaExecution, PvpMeleeRetreat,
                 PvpSageEukrasia, PvpSageToxikon, PvpSagePhlegma, PvpSagePneuma, PvpSageKardia, PvpSageLinkTiming,
                 PvpMachinistAllAttacks, PvpMachinistAdvance, PvpMachinistGuardAdvance,
                 PvpMachinistFollow, PvpMachinistStableIcon, PvpSealRockStableIcon,
-                PvpSummonerLimit, PvpSummonerComet, PvpPaladinLimit, PvpWarriorLimit, PvpWarriorFrontlinePull,
+                PvpSummonerLimit, PvpSummonerComet, PvpGuardianFocusFirst, PvpPaladinLimit, PvpWarriorLimit, PvpWarriorFrontlinePull,
                 WrathPvpMonkFix, PvpStartEnabled, PvpAutoAbilities, PvpAutoRole,
             ]),
             ("选敌与集火", [PvpTargeting, PvpPreferSelected, PvpPrioritizeElixir, PvpPursueElixir, PvpFocusFire, BossPvpTarget, PvpSnowBlessing, PvpWhileSheathed, PvpPractice]),
@@ -951,6 +964,34 @@ internal static partial class ToolboxHelp
     internal static void DrawManual() => DrawGuide(null);
 
     internal static void DrawGuide(Action<HelpTopic>? visit)
+    {
+        if (!ImGui.BeginTabBar("##DredgenManualTabs")) return;
+        try
+        {
+            Page("功能说明", false);
+            Page("插件推荐", true);
+        }
+        finally { ImGui.EndTabBar(); }
+
+        void Page(string label, bool recommendations)
+        {
+            if (!ImGui.BeginTabItem(label)) return;
+            try
+            {
+                var visible = ImGui.BeginChild("##manualContent", Vector2.Zero, false);
+                try
+                {
+                    if (!visible) return;
+                    if (recommendations) CompanionPlugins.Draw();
+                    else DrawTopics(visit);
+                }
+                finally { ImGui.EndChild(); }
+            }
+            finally { ImGui.EndTabItem(); }
+        }
+    }
+
+    private static void DrawTopics(Action<HelpTopic>? visit)
     {
         ImGui.TextWrapped("展开条目查看用途、操作步骤和适用条件。点击「前往设置」可跳到对应功能，点「收藏」可把它加入顶部星标菜单。");
         ImGui.TextWrapped("在设置中点「?」可以随时查看同一份说明。缩窄窗口后，在顶部分类菜单中选择「07 使用说明」。");

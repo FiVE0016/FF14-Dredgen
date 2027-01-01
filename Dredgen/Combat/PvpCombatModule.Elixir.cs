@@ -12,12 +12,33 @@ namespace LocalToolkit;
 internal sealed unsafe partial class PvpCombatModule
 {
     private readonly PvpRestWindow restWindow = new();
+    private ElixirCheck? lastRestCheck;
+    private long lastRestAt;
+    internal string RestStatus => !RotationEnabled || !InPvpFight || completed ||
+        Environment.TickCount64 - lastRestAt > 2000 ? "" : lastRestCheck switch
+    {
+        ElixirCheck.Moving => "移动或跳跃中",
+        ElixirCheck.Player => "25 米内有敌方玩家",
+        ElixirCheck.Npc => "25 米内有敌对单位",
+        ElixirCheck.Waiting => $"安全站定 {restWindow.ElapsedMs / 1000f:0.0} / 1 秒",
+        ElixirCheck.NotReady => "等待技能或接口就绪",
+        ElixirCheck.Busy => "当前动作或威胁优先",
+        ElixirCheck.Submitted => "已提交，等待读条完成",
+        ElixirCheck.Full => "体力和魔力已满",
+        _ => "",
+    };
 
     private bool SkipElixir(ElixirCheck reason, bool reset = true)
     {
         if (reset) restWindow.Reset();
-        if (statsOwner != 0) diagnostics.Observe(Preferences.Current.PvpAutoElixir
-            ? reason : ElixirCheck.Disabled, restWindow.ElapsedMs);
+        lastRestAt = Environment.TickCount64;
+        lastRestCheck = Preferences.Current.PvpAutoElixir ? reason : ElixirCheck.Disabled;
+        if (statsOwner != 0) diagnostics.Observe(lastRestCheck.Value, restWindow.ElapsedMs);
+#if JOURNAL
+        if (AutomaticOffense && lastRestCheck is not (ElixirCheck.Disabled or ElixirCheck.Busy or ElixirCheck.Full) &&
+            (reason == ElixirCheck.Submitted || JournalDue(Feed.Rest, 2500)))
+            JournalNotice("圣灵药判断", reason == ElixirCheck.Waiting ? "等待安全站定" : RestStatus);
+#endif
         return false;
     }
 
@@ -35,15 +56,23 @@ internal sealed unsafe partial class PvpCombatModule
         if (map->IsPlayerMoving || condition[ConditionFlag.Jumping] || condition[ConditionFlag.Jumping61])
             return SkipElixir(ElixirCheck.Moving);
         var position = player.Position;
+        if (!float.IsFinite(position.LengthSquared())) return SkipElixir(ElixirCheck.NotReady);
         if (ThreatNearby(player, position) is { } threat) return SkipElixir(threat);
         if (RiskyDrink(player, now)) return SkipElixir(ElixirCheck.Busy);
-        if (!restWindow.Ready(now, position, false, false)) return SkipElixir(ElixirCheck.Waiting, false);
+        if (!restWindow.Ready(now, position, false, false, resting: true))
+        {
+            SkipElixir(ElixirCheck.Waiting, false);
+            if (!PvpRestWindow.ReserveRest(condition[ConditionFlag.InCombat], player.CurrentHp,
+                player.MaxHp, player.CurrentMp, player.MaxMp) ||
+                manager->GetActionStatus(ActionType.Action, Elixir, player.GameObjectId) != 0) return false;
+            state = "准备使用军用圣灵药，" + RestStatus + "。";
+            return true;
+        }
         // Do not turn or move the player, nor attempt to force a cast to finish.
         if (map->IsPlayerMoving) return SkipElixir(ElixirCheck.Moving);
         var before = submitted;
         if (!TrySupplement(manager, player, Elixir, now)) return SkipElixir(ElixirCheck.NotReady, false);
-        if (statsOwner != 0) diagnostics.Observe(submitted != before ? ElixirCheck.Submitted : ElixirCheck.NotReady,
-            restWindow.ElapsedMs);
+        SkipElixir(submitted != before ? ElixirCheck.Submitted : ElixirCheck.NotReady, false);
         restWindow.Reset();
         return true;
     }
@@ -56,10 +85,9 @@ internal sealed unsafe partial class PvpCombatModule
         {
             if (obj is not IBattleChara { IsDead: false, CurrentHp: > 0, Address: not 0 } actor ||
                 actor.EntityId == player.EntityId) continue;
-            var p = actor.Position - origin;
-            var radius = PvpRestWindow.Radius + player.HitboxRadius + actor.HitboxRadius;
-            if (p.X * p.X + p.Z * p.Z > radius * radius) continue;
-            if (actor is IBattleNpc npc && PvpRestWindow.Harmless(client.TerritoryType, npc.BaseId, npc.NameId))
+            if (!PvpRestWindow.Nearby(actor.Position - origin, player.HitboxRadius, actor.HitboxRadius)) continue;
+            if (actor is IBattleNpc npc && (PvpRestWindow.Harmless(client.TerritoryType, npc.BaseId, npc.NameId) ||
+                PvpRestWindow.NeutralStone(client.TerritoryType, npc.BaseId, npc.NameId, npc.OwnerId, npc.MaxHp)))
                 continue;
             if (ActionManager.ClassifyTarget((Character*)actor.Address) == ActionManager.TargetCategory.Enemy)
                 return actor is IPlayerCharacter ? ElixirCheck.Player : ElixirCheck.Npc;

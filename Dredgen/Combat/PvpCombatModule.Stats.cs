@@ -112,6 +112,9 @@ internal sealed unsafe partial class PvpCombatModule
                         if (e.Type != 0) marker = false;
                         sourceHeal += PvpMatchStats.ScaleHealing(e.Type, e.Value, e.Param3, e.Param4);
                     }
+                    if (source == owner && header->ActionId == PvpAbilityPolicy.Recuperate)
+                        sourceHeal += PvpSelfHeal.Effect(e.Type, e.Value, e.Param3, e.Param4,
+                            targetEntityIds != null && targetEntityIds[i].ObjectId == owner);
                     if ((e.Param4 & 0x80) != 0) continue;
                     if (e.Type == 4 && source == owner && targetEntityIds != null &&
                         header->ActionId is PvpWhiteMagePolicy.Cure or PvpWhiteMagePolicy.CureArea &&
@@ -203,8 +206,6 @@ internal sealed unsafe partial class PvpCombatModule
             lock (replies)
                 if (!replies.TryDequeue(out entry)) break;
             var (reply, pet, victims, outcomes) = entry;
-            if (pet == 0 && PersonalRecasts.Tracks(reply.Action))
-                personalRecasts.Reply(reply.Action, reply.Sequence, reply.At, reply.Error);
             if (pet == 0 && healingTiming.Sequence != 0)
                 healingTiming.Reply(reply.At, reply.Action, reply.Sequence, reply.Error, reply.SourceHeal > 0);
             if (pet == 0)
@@ -305,7 +306,8 @@ internal sealed unsafe partial class PvpCombatModule
     }
 
     private bool RecordAttempt(ActionManager* manager, uint action, long now, ushort previous, bool sent,
-        ulong victim = 0, long requestAt = 0, bool ground = false, PvpTargetRetry.Aim aim = default)
+        ulong victim = 0, long requestAt = 0, bool ground = false, PvpTargetRetry.Aim aim = default,
+        string? movePurpose = null)
     {
         var seq = manager->LastUsedActionSequence;
         if (pressed)
@@ -314,9 +316,6 @@ internal sealed unsafe partial class PvpCombatModule
         if (sent && statsOwner != 0 && seq != previous)
         {
             var at = requestAt == 0 ? now : requestAt;
-            if (DailyTiming.Enabled && PersonalRecasts.Tracks(action) &&
-                ActionManager.MemberFunctionPointers.GetAdjustedRecastTime != null)
-                personalRecasts.Request(action, seq, at, DailyTiming.GetAdjustedRecastTime(ActionType.Action, action));
             whiteCast.Submitted(at, action, seq);
             if (action is PvpWhiteMagePolicy.Cure or PvpWhiteMagePolicy.CureArea && AutomaticOffense)
                 healingTiming.Submit(at, action, seq, aim.Target, statsOwner);
@@ -342,7 +341,7 @@ internal sealed unsafe partial class PvpCombatModule
             stats.Uncertain(now, action);
         else stats.Submit(now, action, previous == seq ? 0u : seq, sent, aim);
 #if JOURNAL
-        JournalAttempt(action,sent,previous!=seq,ground,aim);
+        JournalAttempt(action,sent,previous!=seq,ground,aim,movePurpose);
 #endif
         if (action == PvpAbilityPolicy.Sprint)
             SprintAttempt(now, sent, previous != seq);
@@ -372,7 +371,7 @@ internal sealed unsafe partial class PvpCombatModule
             statsZone = client.TerritoryType;
             statsOwner = player.EntityId;
         }
-        if (statsOwner == 0 || !daily.Ready || daily.Maintenance) return;
+        if (statsOwner == 0) return;
         var gauge = LimitBreakController.Addresses.Instance.Value != 0 ? LimitBreakController.Instance() : null;
         diagnostics.SampleGauge(now, gauge == null ? 0 : gauge->CurrentUnits, gauge == null ? 0 : gauge->BarUnits,
             condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted]);
@@ -460,7 +459,6 @@ internal sealed unsafe partial class PvpCombatModule
 #endif
             statsOwner = statsZone = 0;
             dancerLimitAt = 0;
-            personalRecasts.Reset();
             lock (replies)
             {
                 replies.Clear();

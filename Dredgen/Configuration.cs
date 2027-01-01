@@ -27,7 +27,6 @@ public sealed partial class Configuration : IPluginConfiguration
     public HashSet<string> FavoriteTools { get; set; } = new(StringComparer.Ordinal);
     public bool PauseBossTargetInPvp { get; set; } = true;
     public bool PvpSnowBlessing { get; set; } = true;
-    public bool DailyMaintenance { get; set; }
     public bool WrathPvpMonkFix { get; set; }
     public bool PvpStartEnabled { get; set; }
     public PvpControlMode PvpControl { get; set; } = PvpControlMode.Automatic;
@@ -62,7 +61,7 @@ public sealed partial class Configuration : IPluginConfiguration
     public bool PvpFocusLinks { get; set; } = true;
     public bool PvpHighThreat { get; set; } = true;
     public bool PvpThreatDiagnostics { get; set; } = true;
-    public bool PvpExecute { get; set; }
+    public bool PvpExecute { get; set; } = true;
     public bool PvpImpactPrediction { get; set; } = true;
     public bool PvpCastSafety { get; set; } = true;
     public bool PvpLimitSafety { get; set; } = true;
@@ -75,11 +74,11 @@ public sealed partial class Configuration : IPluginConfiguration
     public bool PvpAvoidGuarded { get; set; } = true;
     public bool PvpManualGuard { get; set; }
     public bool PvpBurstAfterGuard { get; set; } = true;
-    public bool PvpPredictGuard { get; set; }
-    public bool PvpFastCadence { get; set; }
-    public bool PvpSmartFocus { get; set; }
-    public bool PvpSmartBurst { get; set; }
-    public bool PvpSmartLimit { get; set; }
+    public bool PvpPredictGuard { get; set; } = true;
+    public bool PvpFastCadence { get; set; } = true;
+    public bool PvpSmartFocus { get; set; } = true;
+    public bool PvpSmartBurst { get; set; } = true;
+    public bool PvpSmartLimit { get; set; } = true;
     public bool PvpEnemyWatch { get; set; }
     public bool PvpRetreat { get; set; }
     public bool PvpRadar { get; set; }
@@ -186,21 +185,21 @@ public sealed partial class Configuration : IPluginConfiguration
     } = 4;
     public bool PvpTacticalHud { get; set; }
     public bool PvpTargeting { get; set; }
-    public bool PvpPreferSelected { get; set; }
+    public bool PvpPreferSelected { get; set; } = true;
     public bool PvpPrioritizeElixir { get; set; } = true;
     public bool PvpPursueElixir { get; set; } = true;
     public bool PvpNeutralResources { get; set; } = true;
-    public bool PvpFocusFire { get; set; }
+    public bool PvpFocusFire { get; set; } = true;
     public bool PvpAllSkills { get; set; } = true;
     public bool PvpSmartDash { get; set; } = true;
-    public bool PvpAutoDash { get; set; }
+    public bool PvpAutoDash { get; set; } = true;
     public PvpDashSettings PvpDash
     {
         get;
         set => field = value ?? new();
     } = new();
-    public bool PvpWhileSheathed { get; set; }
-    public bool PvpMachinistAllAttacks { get; set; }
+    public bool PvpWhileSheathed { get; set; } = true;
+    public bool PvpMachinistAllAttacks { get; set; } = true;
     public bool PvpMachinistFollow { get; set; } = true;
     public bool PvpMachinistAdvance { get; set; } = true;
     public bool PvpMachinistGuardAdvance { get; set; } = true;
@@ -212,6 +211,8 @@ public sealed partial class Configuration : IPluginConfiguration
     public bool PvpSealRockStableIcon { get; set; } = true;
     public bool PvpSummonerLimit { get; set; } = true;
     public bool PvpSummonerComet { get; set; } = true;
+    public bool PvpAutoLimit { get; set; } = true;
+    public bool PvpGuardianFocusFirst { get; set; } = true;
     public bool PvpPaladinLimit { get; set; } = true;
     public bool PvpWarriorLimit { get; set; } = true;
     public bool PvpWarriorFrontlinePull { get; set; } = true;
@@ -220,9 +221,9 @@ public sealed partial class Configuration : IPluginConfiguration
     public bool PvpSmartRecovery { get; set; } = true;
     public int PvpHealThreshold { get; set; } = 65;
     public bool PvpAutoPurify { get; set; } = true;
-    public bool PvpAutoGuard { get; set; }
+    public bool PvpAutoGuard { get; set; } = true;
     public int PvpGuardThreshold { get; set; } = 25;
-    public bool PvpBurstGuard { get; set; }
+    public bool PvpBurstGuard { get; set; } = true;
     public bool PvpSpiteDefense { get; set; } = true;
     public bool PvpNinjaDefense { get; set; } = true;
     public bool PvpNinjaPreheal { get; set; } = true;

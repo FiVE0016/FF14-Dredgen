@@ -31,6 +31,7 @@ internal static partial class MaintenancePanel
     private static long pvpComboCopiedUntil;
     private static readonly PvpControlMode[] ControlModes = Enum.GetValues<PvpControlMode>();
     private static string? pvpSaveError, pvpAllSkillsError, pvpStartError;
+    private static string? pvpAutoLimitError, pvpGuardianFocusError;
     private static string? pvpTargetingError, pvpPreferSelectedError, pvpPracticeError, pvpPrioritizeElixirError, pvpPursueElixirError;
     private static string? pvpFocusFireError, pvpBurstGuardError;
     private static string? pvpSpiteDefenseError, pvpNinjaDefenseError, pvpNinjaPrehealError;
@@ -86,7 +87,7 @@ internal static partial class MaintenancePanel
         };
     internal static uint JobFor(HelpTopic topic) => topic switch
         {
-            _ when topic == ToolboxHelp.PvpPaladinLimit => PvpPaladinPolicy.Job,
+            _ when topic == ToolboxHelp.PvpPaladinLimit || topic == ToolboxHelp.PvpGuardianFocusFirst => PvpPaladinPolicy.Job,
             _ when topic == ToolboxHelp.PvpWarriorLimit || topic == ToolboxHelp.PvpWarriorFrontlinePull => PvpWarriorPolicy.Job,
             _ when topic == ToolboxHelp.PvpSummonerLimit || topic == ToolboxHelp.PvpSummonerComet => PvpSummonerPolicy.Job,
             _ when topic == ToolboxHelp.PvpMachinistAllAttacks || topic == ToolboxHelp.PvpMachinistStableIcon ||
@@ -205,7 +206,7 @@ internal static partial class MaintenancePanel
                 if (combat.ReportPluginHint is { } reportHint)
                     CombatNote($"对局统计和伤害复核可独立使用。游戏拒绝与目标生效回执为可选补充。{reportHint}");
                 combat.DrawMatchReport();
-                ImGui.TextWrapped("主表只统计 DREDGEN 自动提交的技能。防御重叠另列手动及其他来源。同一次停顿可能被检查多次。");
+                ImGui.TextWrapped("主表合计 DREDGEN 自动循环与一键连招提交的技能。防御重叠另列手动及其他来源。同一次停顿可能被检查多次。");
                 ToolboxUi.Section("本次加载 · /ltpvp status");
                 DrawPvpText(combat.Status);
                 break;
@@ -382,6 +383,10 @@ internal static partial class MaintenancePanel
         DrawCombatOption(preferences, null, ToolboxHelp.PvpAllSkills,
             "全职业自动技能", static c => c.PvpAllSkills,
             static (c, value) => c.PvpAllSkills = value, ref pvpAllSkillsError);
+        DrawCombatOption(preferences, null, ToolboxHelp.PvpAutoLimit,
+            "自动极限技（全职业 LB）", static c => c.PvpAutoLimit,
+            static (c, value) => c.PvpAutoLimit = value, ref pvpAutoLimitError);
+        if (!preferences.Current.PvpAutoLimit) CombatNote("极限槽留给手动释放。");
         var cfg = preferences.Current;
         var dash = cfg.PvpAutoDash ? "位移已加入自动循环" : "位移需手动按键";
         if (quick)
@@ -390,7 +395,7 @@ internal static partial class MaintenancePanel
             return;
         }
         CombatNote(cfg.PvpAllSkills
-            ? "可自动使用支援技能和极限技。连按普通输出键时，自动循环优先。"
+            ? "可自动使用支援技能。极限技还要看总开关和职业设置。连按普通输出键时，自动循环优先。"
             : "使用 DREDGEN 基础连击和生存技能，不需要 WrathCombo 推荐。");
         CombatNote($"{dash}。在「生存 → 移动与休整」调整。");
     }
@@ -437,6 +442,9 @@ internal static partial class MaintenancePanel
         switch (job)
         {
             case PvpPaladinPolicy.Job:
+                DrawCombatOption(preferences, null, ToolboxHelp.PvpGuardianFocusFirst,
+                    "卫护优先焦点队友", static c => c.PvpGuardianFocusFirst,
+                    static (c, value) => c.PvpGuardianFocusFirst = value, ref pvpGuardianFocusError);
                 DrawCombatOption(preferences, null, ToolboxHelp.PvpPaladinLimit,
                     "自动列阵（极限技）", static c => c.PvpPaladinLimit,
                     static (c, value) => c.PvpPaladinLimit = value, ref pvpPaladinLimitError);
@@ -569,7 +577,8 @@ internal static partial class MaintenancePanel
                     "稳定单体键图标", static c => c.PvpMachinistStableIcon,
                     static (c, value) => c.PvpMachinistStableIcon = value, ref pvpIconError);
                 if (preferences.Current.PvpMachinistAllAttacks)
-                    ImGui.TextWrapped(quick ? "可消耗极限槽或击退敌人。" :
+                    ImGui.TextWrapped(!preferences.Current.PvpAutoLimit ? "魔弹射手留给手动释放。霰弹枪可击退敌人。" :
+                        quick ? "可消耗极限槽或击退敌人。" :
                         "魔弹射手会消耗极限槽，霰弹枪可击退敌人。炮塔优先覆盖交战区域和战术水晶。");
                 break;
             case MonkJob:
@@ -636,7 +645,6 @@ internal static partial class MaintenancePanel
             static (c, value) => c.PvpPractice = value, ref pvpPracticeError);
         ImGui.Spacing();
         CombatSection("BossMod 联动");
-        ImGui.TextWrapped(DailyTiming.Status);
         var hints = combat.PluginHints;
         DrawCombatOption(preferences, hints.Boss ?? BossStatus?.Invoke(), ToolboxHelp.BossPvpTarget,
             "PvP 时暂停 BossMod 自动选敌", static c => c.PauseBossTargetInPvp,
@@ -708,7 +716,7 @@ internal static partial class MaintenancePanel
         try { DrawPvpDashConditions(preferences); }
         finally { rangeContext = null; }
         ImGui.Spacing();
-        CombatPair("##mount-sprint", combat, DrawPvpMountSettings, static c => DrawPvpSprintSettings(c.Preferences));
+        CombatPair("##mount-sprint", combat, DrawPvpMountSettings, DrawPvpSprintSettings);
     }
 
     private static void DrawPvpGuardSettings(ToolboxPreferences preferences)
@@ -828,8 +836,9 @@ internal static partial class MaintenancePanel
         }
     }
 
-    private static void DrawPvpSprintSettings(ToolboxPreferences preferences)
+    private static void DrawPvpSprintSettings(PvpCombatModule combat)
     {
+        var preferences = combat.Preferences;
         CombatSection("冲刺与军用圣灵药");
         DrawCombatOption(preferences, null, ToolboxHelp.PvpAutoSprint,
             "移动时自动补充冲刺", static c => c.PvpAutoSprint, static (c, value) => c.PvpAutoSprint = value,
@@ -855,6 +864,8 @@ internal static partial class MaintenancePanel
             "自动使用军用圣灵药", static c => c.PvpAutoElixir,
             static (c, value) => c.PvpAutoElixir = value, ref pvpElixirError);
         CombatNote("冲刺和军用圣灵药在脱战后也能使用。缺少 HP 或 MP 时，站定且周围 25 米无敌人满 1 秒后才尝试用药。");
+        if (preferences.Current.PvpAutoElixir && combat.RestStatus is { Length: > 0 } reason)
+            CombatNote("圣灵药 · " + reason);
     }
 
 }

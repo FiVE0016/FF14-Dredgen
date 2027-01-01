@@ -47,7 +47,7 @@ internal sealed unsafe partial class PvpCombatModule
             return;
         }
         if (now >= pursuitUntil || now < failedUntil || !CanTrackElixir ||
-            !InPvp() || client.TerritoryType != pursuitZone || !daily.Ready || daily.Maintenance ||
+            !InPvp() || client.TerritoryType != pursuitZone ||
             condition[ConditionFlag.Casting] ||
             objects.LocalPlayer is not { Address: not 0, IsDead: false, CurrentHp: > 0, IsCasting: false } player ||
             player.EntityId != pursuitOwner || player.ClassJob.RowId != pursuitJob ||
@@ -91,6 +91,9 @@ internal sealed unsafe partial class PvpCombatModule
         pursuitJob = f.Job;
         pursuitUntil = f.Now + (long)Math.Clamp((f.Pursuit.TotalCastTime - f.Pursuit.CurrentCastTime) * 1000 + 150, 100, 5000);
         pursuitControl.Begin(pursuitId, pursuitOwner, pursuitZone, pursuitJob, f.Now, pursuitUntil);
+#if JOURNAL
+        JournalMotion(Feed.Track, "开始追击检查", "目标正在读圣灵药，检查打断和接近条件", 600);
+#endif
         SkipElixir(ElixirCheck.Busy);
     }
 
@@ -216,7 +219,7 @@ internal sealed unsafe partial class PvpCombatModule
                 continue;
             var cast = row.Cast100ms * 100;
             if (cast > 0 && ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null)
-                cast = (int)DailyTiming.GetAdjustedCastTime(ActionType.Action, id, applyProcs: true);
+                cast = (int)ActionManager.GetAdjustedCastTime(ActionType.Action, id, true);
             int observed = Preferences.Current.PvpImpactPrediction ? impactTiming.Typical(id) : 0;
             var delay = Policy.PursuitImpact(id, observed, PvpArrivalPolicy.Delay(id, observed, cast), cast);
             if (cast >= left * 1000 || delay >= 5000) continue;

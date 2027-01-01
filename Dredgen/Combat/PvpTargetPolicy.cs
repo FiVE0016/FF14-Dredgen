@@ -215,13 +215,33 @@ internal static class PvpTargetPolicy
         int RiflePriority = 0, int Team = 0, int Opening = 0, int Follow = 0)
     {
         internal int Threat { get; init; }
+        internal int Pressure { get; private init; }
+        internal bool Elevated { get; private init; }
+        private bool Contact { get; init; }
+
+        // Native reach is still determined for the real action on the flat
+        // search radius. Height changes preference, never eligibility.
+        internal Rank AttackProfile(float height, float spaceEdge, uint maxHp, bool execute)
+        {
+            var elevated = MathF.Abs(height) > 3 && spaceEdge > 3;
+            return this with
+            {
+                Elevated = elevated,
+                Contact = !elevated && spaceEdge <= 3,
+                // Hp already includes shields and active damage mitigation.
+                // A low-health band is not proof that a given action kills.
+                Pressure = !execute || maxHp == 0 || Hp <= 0 ? 0 :
+                    Hp <= maxHp * .25 ? 2 : Hp <= maxHp * .40 ? 1 : 0,
+            };
+        }
 
         private int Priority(bool preferCurrent) => CombatPriority(preferCurrent && Current, Elixir);
 
         // A turn may preempt a ready shot only for a strictly higher priority.
         // Only candidates that passed the facing and visibility checks reach here.
         internal bool PreferTurnOver(Rank ready, bool preferCurrent) =>
-            Id != 0 && (ready.Id == 0 || Priority(preferCurrent) > ready.Priority(preferCurrent));
+            Id != 0 && (ready.Id == 0 || Priority(preferCurrent) > ready.Priority(preferCurrent) ||
+                Contact && ready.Elevated && !ready.Lethal && BetterThan(ready, preferCurrent));
 
         internal bool CanStopAtSelected(bool preferCurrent) => preferCurrent && Current;
 
@@ -240,6 +260,8 @@ internal static class PvpTargetPolicy
             if (CoverRisk != other.CoverRisk) return !CoverRisk;
             if (Late != other.Late) return !Late;
             if (Lethal != other.Lethal) return Lethal;
+            if (Elevated != other.Elevated) return !Elevated;
+            if (Pressure != other.Pressure) return Pressure > other.Pressure;
             if (RiflePriority != other.RiflePriority) return RiflePriority > other.RiflePriority;
             if (Cluster != other.Cluster) return Cluster > other.Cluster;
             if (Follow >= 2 || other.Follow >= 2)

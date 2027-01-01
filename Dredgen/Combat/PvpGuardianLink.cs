@@ -20,6 +20,12 @@ internal readonly record struct PvpGuardianLink(bool Required, uint Recipient, V
     internal static bool Applies(uint job, uint action, bool automatic) =>
         automatic && job == PvpPaladinPolicy.Job && PvpDisplacementCatalog.Get(action).Kind == PvpDisplacementKind.Enemy;
 
+    // A selected enemy is not an explicit rescue target. A pinned ally always wins.
+    // Focus is a preference among eligible party members, never a required target.
+    internal static (ulong Pinned, ulong Focus) RescueTargets(ulong pinned, bool hostile, ulong focus) =>
+        !hostile && PvpDisplacementPolicy.HasTarget(pinned) ? (pinned, 0) :
+        (0, PvpDisplacementPolicy.HasTarget(focus) ? focus : 0);
+
     internal static PvpGuardianLink Resolve(uint owner, bool pending, bool protecting, uint source,
         ReadOnlySpan<Partner> partners)
     {

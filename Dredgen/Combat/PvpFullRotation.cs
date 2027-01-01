@@ -113,6 +113,42 @@ internal static class PvpFullRotation
         };
     }
 
+    // Use the four seconds of Chiten against incoming attacks. A nearby group
+    // which has not engaged us is not evidence that a counter is imminent.
+    internal static bool ChitenReady(bool combat, int hp, float edge, bool aimed, bool focused,
+        bool gauge, ReadOnlySpan<uint> self) =>
+        combat && hp is > 0 and <= 100 && !self.Contains(1240u) && !self.Contains(1318u) &&
+        (focused || edge is >= 0 and <= 20 && (hp <= 80 || aimed && (gauge || edge <= 5)));
+
+    internal static bool OwnEffect(uint owner, uint source, float left) =>
+        owner is not (0 or 0xE0000000) && source == owner && float.IsFinite(left) && left > 0;
+
+    // A marked hit deals maximum HP damage. The ordinary hit needs its own
+    // damage estimate even on a low-HP target with a large barrier.
+    internal static bool Zantetsuken(uint hp, uint max, int shield, bool ownMark,
+        ReadOnlySpan<uint> target, ReadOnlySpan<uint> self, uint zone)
+    {
+        if (hp == 0 || hp > max || self.Contains(1345u) || target.Contains(3180u)) return false;
+        var taken = PvpMitigation.DamageTaken(29537, target, self);
+        if (!(taken > 0)) return false;
+        var effective = PvpTargetPolicy.EffectiveHp(hp, max, shield, taken);
+        if (ownMark && target.Contains(3202u) && !target.Contains(1420u))
+            return hp * 100UL + max * (ulong)Math.Max(shield, 0) <= max * 100UL && effective <= max;
+        return hp * 4UL <= max && effective <= PvpExecution.GuardEstimate(29537, hp, max, self, zone);
+    }
+
+    // Fire's Resonance boosts the next weaponskill. Do not displace a victim
+    // before a ready Phantom Rush, or while our own Pressure Point is active.
+    internal static uint MonkFollow(uint step, float edge, bool pressure, bool justOpened,
+        ReadOnlySpan<uint> self)
+    {
+        if (!PvpTargetPolicy.IsMonkStep(step) || !(edge is >= 0 and <= 20) ||
+            PvpAbilityPolicy.Incapacitated(self) || self.Contains(3085u) || self.Contains(3219u)) return 0;
+        if (edge <= (step == 29478 ? 6 : 5))
+            return pressure || justOpened || step == 29478 && self.Contains(3170u) ? step : 0;
+        return pressure || justOpened || self.Contains(1345u) ? 41448u : 0;
+    }
+
     // Self-centred damage needs a contact inside the real circle. Buffs and
     // recovery actions have separate health, distance or status gates.
     internal static bool Utility(uint id, int hp, int targetHp, int enemies, float edge,

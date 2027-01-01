@@ -15,7 +15,6 @@ namespace LocalToolkit;
 internal sealed unsafe partial class PvpCombatModule : IDisposable
 {
     private const string Command = "/ltpvp";
-    private readonly DailyStartup daily;
     private readonly IDalamudPluginInterface pi;
     private readonly IFramework framework;
     private readonly IClientState client;
@@ -24,6 +23,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     private readonly IObjectTable objects;
     private readonly IPartyList party;
     private readonly Func<ulong> visibleTarget;
+    private readonly Func<ulong> focusTarget;
     private readonly Func<bool> hasSoftTarget;
     private readonly Func<ulong> softTargetId;
     private readonly IDataManager data;
@@ -62,13 +62,12 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             $" 龙神 {summonerDragons} 次、不死鸟 {summonerBirds} 次、彗星 {summonerComets} 次。" : "")
         + (turrets + scatterShots + limitBreaks > 0 ? $" 机工士自动提交炮塔 {turrets} 次、霰弹枪 {scatterShots} 次、魔弹射手 {limitBreaks} 次。" : "");
 
-    internal PvpCombatModule(ToolboxPreferences preferences, DailyStartup daily, IDalamudPluginInterface pi,
+    internal PvpCombatModule(ToolboxPreferences preferences, IDalamudPluginInterface pi,
         IFramework framework, IClientState client, ICondition condition, IObjectTable objects, ITargetManager targets, IPartyList party,
         IDataManager data, ICommandManager commands, IChatGui chat, IPluginLog log, IDutyState duties,
         IGameInteropProvider interop, IGameGui gameGui, ISigScanner scanner, IPlayerState identity, Func<bool> ready)
     {
         Preferences = preferences;
-        this.daily = daily;
         this.pi = pi;
         this.framework = framework;
         this.client = client;
@@ -77,6 +76,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         this.objects = objects;
         this.party = party;
         visibleTarget = () => targets.Target?.GameObjectId ?? 0;
+        focusTarget = () => targets.FocusTarget?.GameObjectId ?? 0;
         hasSoftTarget = () => targets.SoftTarget != null;
         softTargetId = () => targets.SoftTarget?.GameObjectId ?? 0;
         this.data = data;
@@ -94,12 +94,9 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         if (!commands.AddHandler(Command, new CommandInfo(OnCommand)
             { AllowedInMacros = true, HelpMessage = "PvP 自动循环。/ltpvp on 开启，/ltpvp stop 停止，status 查看状态，stats 查看统计。" }))
             throw new InvalidOperationException("命令 /ltpvp 已占用。");
-        wasLoggedIn = client.IsLoggedIn;
-        var initial = SessionActor;
-        if (Mode == PvpControlMode.Automatic && wasLoggedIn && preferences.Current.PvpStartEnabled)
-            session.Observe(initial, true);
-        RotationEnabled = session.Active(initial);
-        if (RotationEnabled) state = "等待检查 PvP 连击。";
+        // The dev loader can construct us off the framework thread while a
+        // character is logged in. The first Update -> RefreshSession already
+        // applies PvpStartEnabled when the actor is available and honors stop.
         var options = preferences.Current;
         log.Information("[机工士] 工具链快速推进 {Advance}，仅毒菌允许借防御推进 {Guard}，只对自动循环生效。",
             options.PvpMachinistAdvance, options.PvpMachinistAdvance && options.PvpMachinistGuardAdvance);
@@ -132,8 +129,8 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         duties.DutyCompleted += OnCompleted;
         framework.Update += Update;
         log.Information("[伤害复核] 已启用对局后台复核，报告目录 DamageReview，局内匿名编号。");
-        log.Information("[PvP] 按键选敌 {Enabled}，自动循环{State}，登录和重载时开启 {Startup}。",
-            preferences.Current.PvpTargeting, RotationEnabled ? "开启" : "关闭", preferences.Current.PvpStartEnabled);
+        log.Information("[PvP] 按键选敌 {Enabled}，登录和重载时开启 {Startup}，在主线程确认角色与循环状态。",
+            preferences.Current.PvpTargeting, preferences.Current.PvpStartEnabled);
         log.Information("[PvP] 跟随队友集火 {Focus}，自动防御 {Guard}，血量骤降时提前防御 {Burst}，常规阈值 {Threshold}%。",
             preferences.Current.PvpFocusFire, preferences.Current.PvpAutoGuard, preferences.Current.PvpBurstGuard,
             preferences.Current.PvpGuardThreshold);
@@ -219,7 +216,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
         {
             var cfg = Preferences.Current;
             if (!client.IsLoggedIn || !client.IsPvP ||
-                !daily.Ready || daily.Maintenance || condition[ConditionFlag.BetweenAreas] ||
+                condition[ConditionFlag.BetweenAreas] ||
                 condition[ConditionFlag.BetweenAreas51] || objects.LocalPlayer?.ClassJob.RowId is not { } job ||
                 !PvpIconFilter.Enabled(client.TerritoryType, job, cfg.PvpSealRockStableIcon, cfg.PvpMachinistStableIcon))
             {
@@ -317,7 +314,8 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     {
         if (routing || range <= 0 || !stats.TargetRetry.HasFailures) return false;
         var decision = stats.TargetRetry.Check(now, enemy.GameObjectId, range, Edge(player, enemy),
-            player.Position, enemy.Position, attack.HasValue && UseMovingSight && enemy is IPlayerCharacter);
+            player.Position, enemy.Position, attack.HasValue && UseMovingSight && enemy is IPlayerCharacter,
+            AutomaticOffense && attack is { CanTargetHostile: true } ? guardWatch.LastEnd(enemy.EntityId) : 0);
         if (decision == PvpTargetRetry.Decision.VerifySight && attack is { } row &&
             StableEnemySight(player, enemy, row, now)) return false;
         if (decision == PvpTargetRetry.Decision.Allow ||
@@ -350,7 +348,7 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             var id = skill.RowId;
             var origin = player.Position;
             var to = enemy.Position;
-            if (localRetry.Hold(now, target, id, origin, to)) return false;
+            if (localRetry.Hold(now, target, id, origin, to, guardWatch.LastEnd(enemy.EntityId))) return false;
             var check = CheckDirected(player, enemy, skill);
             var code = check.Code;
             TraceRange(now, skill, check, "提交前");
@@ -473,13 +471,14 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
             if (!ActionManager.CanUseActionOnTarget(skill.RowId, target)) continue;
             if (guardian.Required && !guardian.Allows(origin, enemy.Position, player.HitboxRadius + enemy.HitboxRadius)) continue;
             if (enemyDash && automatic && HoldRiskyDash(player, enemy, skill.RowId, edge, now)) continue;
-            // Include automatic probes so a selected but recently rejected
-            // target does not crowd out a different valid opponent.
+            // Observe the end of Guard before checking a previous rejection.
+            // A fresh opening still needs the real action's range and LOS.
+            var statuses = effects[..CopyEnemyStatuses(enemy, effects)];
             if (radius == 0 && selfAction == 0 && warriorCircle == 0 &&
                 WaitForTarget(player, enemy, skill.Range, now, skill)) continue;
             if (radius == 0 && selfAction == 0 && warriorCircle == 0 && config.PvpOffenseRecheck &&
-                AutomaticOffense && localRetry.Hold(now, enemy.GameObjectId, actual, origin, enemy.Position)) continue;
-            var statuses = effects[..CopyEnemyStatuses(enemy, effects)];
+                AutomaticOffense && localRetry.Hold(now, enemy.GameObjectId, actual, origin, enemy.Position,
+                    guardWatch.LastEnd(enemy.EntityId))) continue;
             if (directAuto && fullAttack && actual == 29234 &&
                 !OwnDeployment(enemy, player.EntityId, false)) continue;
             if (directAuto && fullAttack && actual == 29395 &&
@@ -501,6 +500,8 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
                 config.PvpManualGuard, config.PvpAvoidGuarded) : config.PvpAvoidGuarded;
             var guarded = checkGuard && PvpGuardPolicy.Guarded(statuses);
             var marked = actual == 29537 && statuses.Contains(3202u) && OwnKuzushi(enemy, player.EntityId);
+            if (actual == 29537 && automatic && fullAttack &&
+                !SamuraiLimitTarget(player, enemy, statuses, self, territory)) continue;
             // Only a read-only Wrath probe may ask for a recommendation before the real skill is known.
             if (guardHint && (!probe || automatic || !guarded)) continue;
             if (!guardHint && guarded && PvpGuardPolicy.Skip(true, actual, enemy.CurrentHp, enemy.MaxHp,
@@ -586,6 +587,11 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
                 new Rank(hp, enemy.GameObjectId == preferred, edge, enemy.GameObjectId, allies, leaving,
                 coverage, lethal, window, limitPriority, vulnerable && !guarded && impact > 0
                     ? guardWatch.Priority(enemy.EntityId, Environment.TickCount64, impact) : 0);
+            if (enemyDash && limitField != null && actual is 29537 or 29485 && limitPriority > 0)
+                rank = rank with { LimitPriority = limitPriority };
+            if (directAuto && only == 0 && DirectHostile(skill))
+                rank = rank.AttackProfile(delta.Y, Math.Max(0f, delta.Length() - enemy.HitboxRadius - player.HitboxRadius),
+                    enemy.MaxHp, config.PvpExecute && vulnerable && !guarded);
             if (drinking && taken > 0) rank = rank with { Elixir = true };
             if (blmArea && !guarded)
                 rank = rank with { Cluster = BlackMageGroup(enemy.Position).Rank(actual) };
@@ -699,7 +705,6 @@ internal sealed unsafe partial class PvpCombatModule : IDisposable
     {
         empty = deferred = false;
         if (disposed || submitting || routing || manager == null || !framework.IsInFrameworkUpdateThread ||
-            !daily.Ready || daily.Maintenance ||
             (!Preferences.Current.PvpTargeting && !RotationEnabled && Mode != PvpControlMode.OneKey)) return true;
         try
         {

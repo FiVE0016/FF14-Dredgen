@@ -12,7 +12,10 @@ internal static class PvpToolAdvance
     internal static bool Enabled(bool option, bool automatic, bool allTools, bool combat, uint job,
         uint adjusted, ReadOnlySpan<uint> self) =>
         option && automatic && allTools && combat && job == PvpMachinistPolicy.Job &&
-        adjusted == PvpMachinistPolicy.Bio && PvpMachinistPolicy.Tool(self) == adjusted;
+        adjusted == PvpMachinistPolicy.Bio && PvpMachinistPolicy.ReadyTool(adjusted, self);
+
+    internal static bool Ready(uint charges, bool nearCap, ReadOnlySpan<uint> self) =>
+        charges is 1 or 2 && (nearCap || self.Contains(3158u) || !self.Contains(2018u) && !self.Contains(3149u));
 
     // Native targeting, range, LoS and usability are separate requirements.
     internal static bool Remote(float edge, float search) =>
@@ -37,6 +40,6 @@ internal static class PvpToolAdvance
     internal static bool RealGuard(ReadOnlySpan<uint> statuses) =>
         PvpGuardPolicy.Guarded(statuses) && SafeForTrade(statuses);
 
-    internal static bool SaveAnalysis(uint tool, bool fast, uint analysisCharges, bool advance) =>
-        fast && tool == PvpMachinistPolicy.Bio && (advance || analysisCharges == 1);
+    internal static bool SaveAnalysis(uint tool, bool fast) =>
+        fast && tool == PvpMachinistPolicy.Bio;
 }

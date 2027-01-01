@@ -91,8 +91,7 @@ internal static class PvpMachinistPolicy
     // 121 PvP requests in eight CN replays. Status 3158 appeared after
     // 759–919 ms. Never delay a ready weaponskill to fit Analysis.
     internal static bool AnalysisWindow(float gcd, uint adjusted, ReadOnlySpan<uint> statuses) =>
-        gcd is >= 1f and <= 2.5f && adjusted is Drill or Bio or Anchor or Saw &&
-        !statuses.Contains(3158u) && Tool(statuses) == adjusted;
+        gcd is >= 1f and <= 2.5f && !statuses.Contains(3158u) && ReadyTool(adjusted, statuses);
 
     // All four tools share two charges. The native total is time to both
     // charges. At zero charges only the first half must finish by next GCD.
@@ -105,12 +104,28 @@ internal static class PvpMachinistPolicy
     internal static bool AnalysisTarget(float edge, int nativeRange, uint status) =>
         status == 0 && edge >= 0 && edge <= nativeRange;
 
+    // Do not spend a weave on a 12y tool already moving out of range.
+    internal static bool BioInReach(float edge, float speed, float gcd) =>
+        edge is >= 0 and <= 12 && gcd is >= 0 and <= 2.5f &&
+        float.IsFinite(speed) && edge + Math.Max(0, speed) * gcd <= 12;
+
     internal static uint BoostedTool(ReadOnlySpan<uint> statuses, ReadOnlySpan<uint> actions)
     {
         if (!statuses.Contains(3158u)) return 0;
-        var tool = Tool(statuses);
-        return tool != 0 && actions.Contains(tool) ? tool : 0;
+        // Native transformations and status removals can arrive one frame apart.
+        foreach (var id in actions)
+            if (ReadyTool(id, statuses)) return id;
+        return 0;
     }
+
+    internal static bool ReadyTool(uint id, ReadOnlySpan<uint> statuses) => id switch
+    {
+        Drill => statuses.Contains(3150u),
+        Bio => statuses.Contains(3151u),
+        Anchor => statuses.Contains(3152u),
+        Saw => statuses.Contains(3153u),
+        _ => false,
+    };
 
     internal static uint Tool(ReadOnlySpan<uint> statuses)
     {

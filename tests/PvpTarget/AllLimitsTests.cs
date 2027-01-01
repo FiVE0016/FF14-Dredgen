@@ -10,6 +10,11 @@ internal static class AllLimitsTests
             (30, 29515), (32, 29097), (33, 29255), (34, 29537), (35, 41498), (37, 29130),
             (38, 29432), (39, 29553), (40, 29266), (41, 39190), (42, 39215),
         ];
+        var spenders = jobs.Select(j => j.main).Concat(new uint[] { 29069, 29083, 29673, 29678, 29415 }).ToArray();
+        check(spenders.Distinct().Count() == 22 && spenders.All(id => !Allowed(false, id) && Allowed(true, id)),
+            "global switch covers the 21 jobs including both SMN summons");
+        check(new uint[] { 29516, 29499, 29469, 29267, 29711, 29056 }.All(id => Allowed(false, id)),
+            "a manual spender still unlocks free follow-ups and recovery");
         var seen = new HashSet<uint>();
         foreach (var (job, main) in jobs)
         {

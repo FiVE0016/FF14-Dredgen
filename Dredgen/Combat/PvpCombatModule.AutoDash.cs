@@ -284,7 +284,7 @@ internal sealed unsafe partial class PvpCombatModule
 #if JOURNAL
             JournalMove(id,origin,landing,advance,pursuing,focused,retreat,accepted);
 #endif
-            if (RecordAttempt(manager, id, now, before, accepted, victim, at, row.TargetArea, aim))
+            if (RecordAttempt(manager, id, now, before, accepted, victim, at, row.TargetArea, aim, movePurpose: purpose))
             {
                 if (PvpManualGuardPolicy.Sent(accepted, before, manager->LastUsedActionSequence))
                     ObserveGuardianRequest(id, player, at);

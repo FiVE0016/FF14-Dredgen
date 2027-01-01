@@ -29,7 +29,7 @@ internal sealed unsafe partial class PvpCombatModule
             guardWatch.Prune(now);
         }
         if (RotationEnabled || !Preferences.Current.PvpManualGuard || now < nextManualGuardScan ||
-            !InPvpFight || statsZone != client.TerritoryType || !daily.Ready || daily.Maintenance ||
+            !InPvpFight || statsZone != client.TerritoryType ||
             !InPvp() || objects.LocalPlayer is not { IsDead: false } player) return;
         nextManualGuardScan = now + 100;
         var distances = Preferences.Current.PvpDistances;

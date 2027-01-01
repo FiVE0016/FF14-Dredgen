@@ -123,7 +123,7 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (disposed || !client.IsLoggedIn ||
             !LimitSoundArea(client.TerritoryType, client.IsPvP, client.IsPvPExcludingDen, completed) ||
-            !daily.Ready || daily.Maintenance || condition[ConditionFlag.BetweenAreas] ||
+            condition[ConditionFlag.BetweenAreas] ||
             condition[ConditionFlag.BetweenAreas51] || condition[ConditionFlag.WatchingCutscene] ||
             condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.WatchingCutscene78] ||
             objects.LocalPlayer is not { EntityId: not (0 or 0xE0000000) } self) return default;

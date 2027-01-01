@@ -24,17 +24,16 @@ internal sealed unsafe partial class PvpCombatModule
                 { IsPvP: true, CanTargetHostile: true, CooldownGroup: 2, AdditionalCooldownGroup: 58 } row ||
             f.AttackDistance > ProbeRange(row.Range)) return false;
 
-        var charges = manager->GetCurrentCharges(Mch.Drill);
-        var advance = AutomaticOffense && f.Combat && Preferences.Current.PvpMachinistAdvance &&
+        var advance = AutomaticOffense && Preferences.Current.PvpMachinistAdvance &&
             Preferences.Current.PvpMachinistAllAttacks;
-        if (tool == Mch.Bio && advance && PvpToolAdvance.SaveAnalysis(tool, advance,
-                manager->GetCurrentCharges(Mch.Analysis), ToolsNearCap(manager, charges)))
+        if (PvpToolAdvance.SaveAnalysis(tool, advance))
         {
-            TraceAdvance(f.Now, "毒菌即将推进或分析仅余一层，保留分析给空气锚或钻头");
+            TraceAdvance(f.Now, "毒菌只有 12 米射程，快速推进时保留分析给后续工具");
             return false;
         }
+        var charges = manager->GetCurrentCharges(Mch.Drill);
         var cd = charges == 0 && ActionManager.MemberFunctionPointers.GetRecastGroupDetail != null
-            ? DailyTiming.GetRecastGroupDetail(manager, row.CooldownGroup - 1) : null;
+            ? manager->GetRecastGroupDetail(row.CooldownGroup - 1) : null;
         if (!Mch.ToolReadyByGcd(charges, cd != null && cd->IsActive ? cd->Total : 0,
                 cd != null ? cd->Elapsed : 0, f.Gcd)) return false;
 
@@ -45,6 +44,8 @@ internal sealed unsafe partial class PvpCombatModule
         var edge = DirectedEdge(f.Player, target);
         if (!Mch.AnalysisTarget(edge, row.Range,
                 manager->GetActionStatus(ActionType.Action, tool, target.GameObjectId, false, false))) return false;
+        if (tool == Mch.Bio && !Mch.BioInReach(edge, RifleSpeed(f.Player, target, edge, f.Now), f.Gcd))
+            return false;
         var before = submitted;
         if (!SendFull(manager, f, new(Mch.Analysis, f.Player.GameObjectId, 0, SupportOnly: true))) return false;
         if (!previewing && before != submitted)
@@ -59,7 +60,8 @@ internal sealed unsafe partial class PvpCombatModule
         long now, out Plan plan)
     {
         plan = default;
-        if (now < nextSpite || LimitBreakController.Addresses.Instance.Value == 0) return false;
+        if (!Preferences.Current.PvpAutoLimit || now < nextSpite || LimitBreakController.Addresses.Instance.Value == 0)
+            return false;
         var gauge = LimitBreakController.Instance();
         if (gauge == null || gauge->BarUnits == 0 || gauge->CurrentUnits < gauge->BarUnits ||
             manager->GetAdjustedActionId(Mch.Spite) != Mch.Spite) return false;

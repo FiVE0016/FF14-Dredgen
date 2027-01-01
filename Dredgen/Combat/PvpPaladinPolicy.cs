@@ -43,6 +43,13 @@ internal static class PvpPaladinPolicy
         distanceSquared is >= 0 and <= 225 && PvpAbilityPolicy.Low(hp, max, 50) &&
         !effects.Contains(Hallowed) && !effects.Contains(3210u);
 
+    // CN 29067 expires after four seconds. 29068 is the automatic 6y hit
+    // from any remaining barrier, never a player action. Preserve emergency use.
+    internal static bool SheltronReady(int hp, int shield, bool combat, bool retreating, float edge,
+        ReadOnlySpan<uint> self) =>
+        hp is > 0 and <= 100 && shield == 0 && !self.Contains(3026u) && !self.Contains(Hallowed) &&
+        (hp <= 75 || combat && !retreating && edge is >= 0 and <= 6);
+
     internal static bool UsePhalanx(uint hp, uint max, int allies, int units, int capacity, ReadOnlySpan<uint> self, bool underFocus = false) =>
         capacity > 0 && units == capacity && hp > 0 && hp <= max &&
         !self.Contains(Hallowed) && !self.Contains(3250u) && !PvpAbilityPolicy.Incapacitated(self) &&

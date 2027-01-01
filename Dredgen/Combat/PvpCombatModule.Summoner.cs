@@ -25,9 +25,9 @@ internal sealed unsafe partial class PvpCombatModule
             if (id == rejectedAction && Environment.TickCount64 < retryRejected ||
                 sheet.GetRowOrDefault(id) is not { ActionCategory.RowId: 2, AdditionalCooldownGroup: 58 } row ||
                 !IsHostile(row, Smn.Job, true) || manager->GetAdjustedActionId(id) != id ||
-                ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null || row.CooldownGroup == 0)
+                ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null || row.CooldownGroup is 0 or > 87)
                 return false;
-            var recast = DailyTiming.GetRecastGroupDetail(manager, row.CooldownGroup - 1);
+            var recast = manager->GetRecastGroupDetail(row.CooldownGroup - 1);
             if (recast == null || recast->IsActive && recast->Elapsed < recast->Total) return false;
             // Probe without a turn. PlanCombo then ranks and rechecks the
             // actual action, including a fresh Wrath call on a target change.

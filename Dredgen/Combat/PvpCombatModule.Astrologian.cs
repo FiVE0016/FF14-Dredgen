@@ -24,7 +24,7 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (action != Ast.DoubleMalefic || ActionManager.MemberFunctionPointers.GetCurrentCharges == null ||
             ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null) return false;
-        var gravity = DailyTiming.GetRecastGroupDetail(manager, 0); // CN Gravity II group 1
+        var gravity = manager->GetRecastGroupDetail(0); // CN Gravity II group 1
         var remaining = gravity != null && gravity->IsActive ? Math.Max(0, gravity->Total - gravity->Elapsed) : 0;
         return Ast.KeepCharge(action, manager->GetCurrentCharges(Ast.DoubleCast), remaining, needsHealing);
     }

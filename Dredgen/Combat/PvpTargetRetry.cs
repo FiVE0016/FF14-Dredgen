@@ -32,12 +32,12 @@ internal sealed class PvpTargetRetry
     // A different spell of the same reach does not solve a range rejection.
     // Keep native validation even when movement allows an earlier retry.
     internal Decision Check(long now, ulong target, int range, float edge, Vector3 origin, Vector3 position,
-        bool stabilize = false)
+        bool stabilize = false, long guardEnded = 0)
     {
         if (!failed.TryGetValue(target, out var failure)) return Decision.Allow;
         var age = now - failure.At;
         var unavailable = failure.Error is 563 or 564;
-        if (age < 0 || age >= (unavailable ? 450 : 900))
+        if (age < 0 || age >= (unavailable ? 450 : 900) || unavailable && guardEnded > failure.At)
         {
             failed.Remove(target);
             return Decision.Allow;

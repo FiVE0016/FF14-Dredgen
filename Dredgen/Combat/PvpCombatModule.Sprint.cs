@@ -78,7 +78,7 @@ internal sealed unsafe partial class PvpCombatModule
         if (id == 0 || data.GetExcelSheet<Skill>().GetRowOrDefault(id) is not { CanTargetHostile: true } row)
             return false;
         if (row.Cast100ms > 0 && ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null &&
-            DailyTiming.GetAdjustedCastTime(ActionType.Action, id, applyProcs: true) > 0) return false;
+            ActionManager.GetAdjustedCastTime(ActionType.Action, id, true) > 0) return false;
         return manager->GetActionStatus(ActionType.Action, id, target.GameObjectId) is 0 or 565;
     }
 

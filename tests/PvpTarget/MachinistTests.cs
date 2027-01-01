@@ -41,6 +41,14 @@ internal static class MachinistTests
             check(!PlayerSkill(id), $"reject obsolete, effect, turret and unrelated actions {id}");
 
         check(Tool([]) == 0 && Tool([3148, 3149, 3154, 3155, 3158]) == 0, "no tool without ready status");
+        check(BioInReach(12, 0, 2.5f) && BioInReach(10, 1, 2) && !BioInReach(10.1f, 1, 2) &&
+            !BioInReach(12.1f, -5, 1) && !BioInReach(float.NaN, 0, 1),
+            "do not prepare Analysis for a Bio target leaving the 12y cone before the next GCD");
+        check(BoostedTool([3158, 3150, 3151], [Bio, Basic]) == Bio &&
+            BoostedTool([3158, 3151, 3152], [Anchor, Basic]) == Anchor &&
+            BoostedTool([3158, 3150, 3151], [Anchor, Basic]) == 0 &&
+            AnalysisWindow(1.5f, Anchor, [3151, 3152]),
+            "the adjusted tool wins over the previous stage's lingering status");
         foreach (var (status, id, range) in new[] { (3150u, Drill, 25), (3151u, Bio, 12),
                      (3152u, Anchor, 25), (3153u, Saw, 25) })
         {

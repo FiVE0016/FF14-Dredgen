@@ -31,9 +31,10 @@ internal static unsafe partial class Program
     {
         const string game = "2026.11.25.0000.0000";
         Check(Probe.Supported(game), "本机国服版本与 API 结构");
-        foreach (int revision in new[] { 9794, 9870 })
+        foreach (int revision in new[] { 9744, 9794, 9870 })
             Check(PvpClientCompatibility.SupportsLayout(game, new(7, 58, 1, revision)), $"核实的客户端结构 {revision}");
-        Check(!PvpClientCompatibility.SupportsLayout(game, new(7, 58, 1, 9871)) &&
+        Check(!PvpClientCompatibility.SupportsLayout(game, new(7, 58, 1, 9745)) &&
+              !PvpClientCompatibility.SupportsLayout(game, new(7, 58, 1, 9871)) &&
               !PvpClientCompatibility.SupportsLayout(game, new(7, 58, 2, 9870)) &&
               !PvpClientCompatibility.SupportsLayout(game, null), "未知版本不能启用标记或极限槽读取");
         Check(!Probe.Supported("2026.11.26.0000.0000") && !Probe.Supported(null), "未知版本停止读取");

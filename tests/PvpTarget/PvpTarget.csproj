@@ -10,7 +10,6 @@
     <Compile Include="../../Dredgen/Combat/PvpDancerPolicy.cs" Link="PvpDancerPolicy.cs" />
     <Compile Include="../../Dredgen/Combat/PvpJobTiming.cs" Link="PvpJobTiming.cs" />
     <Compile Include="../../Dredgen/Combat/PvpMatchStats.Dancer.cs" Link="PvpMatchStats.Dancer.cs" />
-    <Compile Include="../../Dredgen/Combat/PersonalRecasts.cs" Link="PersonalRecasts.cs" />
     <Compile Include="../../Dredgen/Combat/PvpChiten.cs" Link="PvpChiten.cs" />
     <Compile Include="../../Dredgen/Combat/PvpFocusDefense.cs" Link="PvpFocusDefense.cs" />
     <Compile Include="../../Dredgen/Combat/PvpThreatCatalog.cs" Link="PvpThreatCatalog.cs" />
@@ -19,6 +18,7 @@
     <Compile Include="../../Dredgen/Combat/PvpTargetPolicy.cs" Link="PvpTargetPolicy.cs" />
     <Compile Include="../../Dredgen/Maps/PvpMapSheet.cs" Link="PvpMapSheet.cs" />
     <Compile Include="../../Dredgen/Combat/PvpRadarRange.cs" Link="PvpRadarRange.cs" />
+    <Compile Include="../../Dredgen/Combat/PvpSelfHeal.cs" Link="PvpSelfHeal.cs" />
     <Compile Include="../../Dredgen/Combat/PvpAbilityPolicy.cs" Link="PvpAbilityPolicy.cs" />
     <Compile Include="../../Dredgen/Combat/PvpRecoveryPolicy.cs" Link="PvpRecoveryPolicy.cs" />
     <Compile Include="../../Dredgen/Combat/PvpTactics.cs" Link="PvpTactics.cs" />

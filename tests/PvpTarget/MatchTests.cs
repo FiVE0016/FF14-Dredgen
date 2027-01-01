@@ -90,7 +90,20 @@ internal static class MatchTests
         check(diagnostics.BestRestMs == 1040 && diagnostics.Count(ElixirCheck.Player) == 1 &&
             diagnostics.Count(ElixirCheck.Npc) == 1 && diagnostics.Count(ElixirCheck.Submitted) == 1,
             "rest time and reasons stay distinct");
+        check(!PvpRestWindow.Nearby(new(2, 30, 0), .5f, .5f) &&
+            PvpRestWindow.Nearby(new(0, 0, 26), .5f, .5f) && PvpRestWindow.Nearby(new(float.NaN, 0, 0), 0, 0),
+            "use actual spatial distance, preserving hitbox boundaries and unknown positions");
+        check(PvpRestWindow.NeutralStone(554, 5607, 4822, 0, 1000) &&
+            !PvpRestWindow.NeutralStone(1273, 3097, 2885, 0, 1000), "ignore a neutral stone but not a hostile drone");
+        check(PvpRestWindow.ReserveRest(false, 90, 100, 5000, 10000) &&
+            PvpRestWindow.ReserveRest(true, 90, 100, 1800, 10000) &&
+            !PvpRestWindow.ReserveRest(true, 90, 100, 5000, 10000), "reserve recovery before a mount or support");
         var rest = new PvpRestWindow();
+        check(!rest.Ready(0, default, false, false, true) &&
+            !rest.Ready(400, new(0,.15f,0), false, false, true) &&
+            !rest.Ready(800, default, false, false, true) && rest.Ready(1000, default, false, false, true) &&
+            !rest.Ready(1100, default, true, false, true), "standing in place permits small position updates, never movement");
+        rest.Reset();
         check(!PvpRestWindow.NeedsRecovery(60,60,10000,10000) &&
             !PvpRestWindow.NeedsRecovery(0,60,1000,10000), "elixir skips full and dead players");
         check(PvpRestWindow.NeedsRecovery(59,60,10000,10000) &&

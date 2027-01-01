@@ -193,8 +193,8 @@ internal sealed unsafe partial class PvpCombatModule
     private float DefenseRemaining(ActionManager* manager, uint action)
     {
         if (ActionManager.MemberFunctionPointers.GetRecastGroupDetail == null ||
-            data.GetExcelSheet<Skill>().GetRowOrDefault(action) is not { CooldownGroup: > 0 } row) return -1;
-        var recast = DailyTiming.GetRecastGroupDetail(manager, row.CooldownGroup - 1);
+            data.GetExcelSheet<Skill>().GetRowOrDefault(action) is not { CooldownGroup: > 0 and <= 87 } row) return -1;
+        var recast = manager->GetRecastGroupDetail(row.CooldownGroup - 1);
         if (recast == null) return -1;
         return recast->IsActive ? Math.Max(0, recast->Total - recast->Elapsed) : 0;
     }

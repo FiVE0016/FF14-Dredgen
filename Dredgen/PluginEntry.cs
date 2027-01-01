@@ -15,6 +15,7 @@ public sealed class PluginEntry : IDalamudPlugin
         IDutyState dutyState, IPartyList party, IGameGui gameGui, ITextureProvider textures, ISigScanner scanner,
         IReliableFileStorage files, IPlayerState identity)
     {
+        log.Information("[卫月环境] {Runtime}", DalamudRuntime.Current);
         gate = new LicenseGate(pi, framework, commands, log, condition, ["/dredgen"],
             () => new Plugin(pi, interop, objects, targets, data, commands, chat,
                 log, framework, clientState, condition, dutyState, party, gameGui,

@@ -7,22 +7,25 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Dredgen</AssemblyName>
     <RootNamespace>LocalToolkit</RootNamespace>
-    <Version>1.0.0.88</Version>
-    <AssemblyVersion>1.0.0.88</AssemblyVersion>
-    <FileVersion>1.0.0.88</FileVersion>
+    <Version>1.0.0.96</Version>
+    <AssemblyVersion>1.0.0.96</AssemblyVersion>
+    <FileVersion>1.0.0.96</FileVersion>
     <DefineConstants>$(DefineConstants);JOURNAL</DefineConstants>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DefineConstants>$(DefineConstants);DREDGEN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../StarterGuide.cs" Link="Shared/StarterGuide.cs" />
+    <Compile Include="../CompanionPlugins.cs" Link="Shared/CompanionPlugins.cs" />
+    <Compile Include="../DalamudRuntime.cs" Link="Shared/DalamudRuntime.cs" />
     <Compile Include="../JourneyJournal.cs" Link="Shared/JourneyJournal.cs" />
     <Compile Include="../PluginActionScope.cs" Link="Shared/PluginActionScope.cs" />
     <Compile Include="../UiAppearance.cs;../RecommendedPreset.cs;../LicenseAcceptance.cs;../LicenseGate.cs;../NavigationPolicy.cs;../PathfinderTravel.cs;../SparrowNavigation.cs;../NavexNavigation.cs;../VnavNavigation.cs;../RealmNavigation.cs" LinkBase="Shared" />
     <EmbeddedResource Include="../LICENSE" LogicalName="LocalToolkit.License" WithCulture="false" />
-    <Compile Include="../ConfigStorage*.cs;../ReloadBridge*.cs;../DailyTiming*.cs" LinkBase="Shared" />
+    <Compile Include="../ConfigStorage*.cs;../ReloadBridge*.cs" LinkBase="Shared" />
     <!-- Compile shared source directly. Neither installed plugin loads its sibling DLL. -->
-    <Compile Include="../DailyStartup.cs;../DiagnosticPrivacy.cs;../TargetHarmonyPatch.cs;../BossProvider.cs;../BossActionRejections.cs;../BossTargetPriorityAdapter.cs;../PluginCompatibility.cs;../VerifiedPluginMethods.cs;../BossRebornMethods.cs;../ToolboxUi.cs;../ToolboxHelp.Common.cs;../MaintenancePanel.Options.cs;../PreferenceStore.cs" LinkBase="Shared" />
+    <Compile Include="../DiagnosticPrivacy.cs;../TargetHarmonyPatch.cs;../BossProvider.cs;../BossActionRejections.cs;../BossTargetPriorityAdapter.cs;../PluginCompatibility.cs;../VerifiedPluginMethods.cs;../BossRebornMethods.cs;../ToolboxUi.cs;../ToolboxHelp.Common.cs;../MaintenancePanel.Options.cs;../PreferenceStore.cs" LinkBase="Shared" />
     <None Include="Dredgen.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Audio/Destiny2.dpack" Condition="Exists('Audio/Destiny2.dpack')" Link="Destiny2.dpack" TargetPath="Destiny2.dpack" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="../FeatureSearch.cs;../PinyinOrder.cs" LinkBase="Shared" />

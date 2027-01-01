@@ -17,7 +17,7 @@ internal sealed unsafe partial class PvpCombatModule
     {
         if (disposed || submitting || routing || manager == null || !framework.IsInFrameworkUpdateThread ||
             !PvpDisplacementCatalog.CanResolve(button) || !client.IsPvP || !InPvp() ||
-            completed || !daily.Ready || daily.Maintenance || !CanQueryActions() ||
+            completed || !CanQueryActions() ||
             objects.LocalPlayer is not { Address: not 0, IsDead: false, CurrentHp: > 0 } player) return DashInput.Other;
         routing = true;
         try
@@ -147,7 +147,7 @@ internal sealed unsafe partial class PvpCombatModule
         // This also covers direct location calls and delayed native queue executions.
         // They may come from another plugin. Do not issue IPC or another action inside the hook.
 #if JOURNAL
-        if (journalZone != 0) journalExternal = (id, dash, sent, owner == null && dash && routing, owner);
+        if (journalZone != 0) journalExternal.Add(Environment.TickCount64, id, dash, sent, routing, owner);
 #endif
         if (pursuitId != 0) pursuitControl.ReleaseFor(PvpPursuitInput.OtherAction, Environment.TickCount64);
         if (!dash) return;

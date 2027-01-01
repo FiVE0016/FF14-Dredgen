@@ -34,6 +34,25 @@ internal sealed unsafe partial class PvpCombatModule
         _ => PvpControl.Describe(Mode)
     };
 
+    internal void LimitCommand(string value)
+    {
+        if (disposed) return;
+        if (value is not ("" or "status" or "on" or "off"))
+        {
+            chat.Print("DREDGEN　/dredgen lb on | off | status");
+            return;
+        }
+        try
+        {
+            if (value is "on" or "off" && Preferences.Current.PvpAutoLimit != (value == "on"))
+                Preferences.Update(c => c.PvpAutoLimit = value == "on");
+            chat.Print(Preferences.Current.PvpAutoLimit
+                ? "DREDGEN　自动极限技已开启，仍按各职业设置执行。"
+                : "DREDGEN　自动极限技已关闭，可手动释放。");
+        }
+        catch (Exception ex) { Report(ex); }
+    }
+
     internal void ControlCommand(string value)
     {
         if (AutomationHeld) { chat.Print("DREDGEN　" + StopHint); return; }
@@ -175,7 +194,7 @@ internal sealed unsafe partial class PvpCombatModule
     internal void RequestCombo()
     {
         if (disposed || Mode != PvpControlMode.OneKey || !client.IsLoggedIn || !client.IsPvP || completed ||
-            !daily.Ready || daily.Maintenance || !ready() || !InPvp() || hasSoftTarget() ||
+            !ready() || !InPvp() || hasSoftTarget() ||
             objects.LocalPlayer is not { IsDead: false, CurrentHp: > 0, Address: not 0 } player) return;
         if (control.Press(Mode, Environment.TickCount64, client.TerritoryType, player.EntityId, player.ClassJob.RowId,
                 visibleTarget(), scene.Duel.Opponent))
@@ -185,8 +204,7 @@ internal sealed unsafe partial class PvpCombatModule
     private void UpdateControl(long now)
     {
         var playing = client.IsLoggedIn && client.IsPvP && client.TerritoryType != 0 && !completed;
-        var blocked = !daily.Ready || daily.Maintenance ||
-            condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
+        var blocked = condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
             condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
         // RSR has no temporary pause lease and rejects re-enabling through
         // its IPC in PvP. Yield our own action requests without changing its mode.
@@ -206,6 +224,7 @@ internal sealed unsafe partial class PvpCombatModule
     private bool AuthorizeControl(uint action)
     {
         if (session.Stopped || session.Requested && !session.Active(SessionActor)) return false;
+        if (!PvpAllLimits.Allowed(Preferences.Current.PvpAutoLimit, action)) return false;
         if (previewing)
         {
             previewAction = action;

@@ -6,6 +6,7 @@ internal static class FullRotationTests
     internal static void Run(Action<bool, string> check)
     {
         SageTests.Run(check);
+        Melee(check);
         var jobs = Enumerable.Range(1, 60).Select(x => (uint)x).Where(j => PvpTargetPolicy.BasicAttack(j) > 0).ToArray();
         check(jobs.Length == 21, "all CN jobs have a basic attack");
         foreach (var job in jobs)
@@ -70,5 +71,60 @@ internal static class FullRotationTests
         check(!Full.Utility(29512, 95, 95, 1, 9, [], []) && !Full.Utility(29504, 95, 95, 1, 9, [], []) &&
             Full.Utility(29506, 95, 95, 1, 9, [], []) && Full.Utility(29504, 95, 95, 2, 9, [], []),
             "NIN single-target ice and group fire are not preempted by full-health Huton");
+    }
+
+    private static void Melee(Action<bool, string> check)
+    {
+        check(Full.ChitenReady(true, 100, 12, true, false, true, []) &&
+            Full.ChitenReady(true, 100, 4, true, false, false, []) &&
+            Full.ChitenReady(true, 100, 25, false, true, false, []) &&
+            !Full.ChitenReady(false, 100, 4, true, true, true, []) &&
+            !Full.ChitenReady(true, 100, 4, false, false, true, []) &&
+            !Full.ChitenReady(true, 100, 12, true, false, false, []),
+            "SAM Chiten responds to pressure or a close attacker and can prepare a full gauge counter");
+        check(!Full.ChitenReady(true, 70, 4, true, true, true, [1240]) &&
+            !Full.ChitenReady(true, 70, 4, true, true, true, [1318]),
+            "SAM never spends a live Chiten or Zanshin replacement as a fresh counter");
+        check(Full.OwnEffect(10, 10, .1f) && !Full.OwnEffect(10, 11, 1) &&
+            !Full.OwnEffect(0, 0, 1) && !Full.OwnEffect(10, 10, 0) &&
+            !Full.OwnEffect(10, 10, float.NaN), "melee follow-up requires our own live status");
+        check(Full.Zantetsuken(50000, 50000, 0, true, [3202, 3054], [], 431) &&
+            !Full.Zantetsuken(50000, 50000, 0, false, [3202], [], 431) &&
+            !Full.Zantetsuken(50000, 50000, 0, true, [], [], 431) &&
+            !Full.Zantetsuken(50000, 50000, 0, true, [3202, 1420], [], 431),
+            "SAM own Kuzushi pierces Guard but another player, a vanished mark or a vehicle cannot enable it");
+        check(Full.Zantetsuken(40000, 50000, 20, true, [3202], [], 431) &&
+            !Full.Zantetsuken(40000, 50000, 21, true, [3202], [], 431) &&
+            !Full.Zantetsuken(40000, 50000, 0, true, [3202, 1301], [], 431) &&
+            !Full.Zantetsuken(40000, 50000, 0, true, [3202], [1345], 431),
+            "SAM observes the marked damage ceiling, immunity and bind");
+        check(Full.Zantetsuken(10000, 50000, 0, false, [], [], 431) &&
+            !Full.Zantetsuken(10000, 50000, 10, false, [], [], 431) &&
+            !Full.Zantetsuken(10000, 50000, 0, false, [], [3256], 431) &&
+            !Full.Zantetsuken(13000, 50000, 0, false, [], [], 1116),
+            "SAM unmarked fallback accounts for barriers, weakness, mode and existing low-HP rule");
+
+        var guard = new PvpGuardWatch();
+        guard.Observe(42, 20, 1000, true);
+        guard.Observe(42, 20, 1200, false);
+        var opened = guard.Priority(42, 1200, 1) == 2;
+        var step = Full.Step(20, 41446, 1);
+        check(opened && Full.MonkFollow(step, 5.9f, false, opened, []) == 29478 &&
+            Full.MonkFollow(29475, 5, false, opened, []) == 29475 &&
+            Full.MonkFollow(29475, 5.1f, false, opened, []) == 41448 &&
+            Full.MonkFollow(29475, 5, false, false, []) == 0,
+            "MNK restores the live combo immediately after Guard and switches to a ranged hit across a gap");
+        check(Full.MonkFollow(step, 6, false, false, [3170]) == 29478 &&
+            Full.MonkFollow(41445, 4, true, false, []) == 41445 &&
+            Full.MonkFollow(41445, 20, true, false, []) == 41448 &&
+            Full.MonkFollow(41445, 20.1f, true, false, []) == 0,
+            "MNK spends Fire on Phantom Rush and follows its own Pressure Point within actual reach");
+        check(Full.MonkFollow(29476, 14, false, false, [1345]) == 41448 &&
+            Full.MonkFollow(29476, 14, true, true, [1343]) == 0 &&
+            Full.MonkFollow(29476, 14, true, true, [3085]) == 0 &&
+            Full.MonkFollow(29476, 14, true, true, [3219]) == 0 &&
+            Full.MonkFollow(29476, float.NaN, false, true, []) == 0 &&
+            Full.MonkFollow(29484, 2, true, true, []) == 0,
+            "MNK can attack at range while bound and rejects hard control or a non-combo button");
     }
 }

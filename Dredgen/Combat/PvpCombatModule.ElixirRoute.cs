@@ -100,6 +100,8 @@ internal sealed unsafe partial class PvpCombatModule
     private void StopElixirRoute()
     {
 #if JOURNAL
+        if (!string.IsNullOrEmpty(journalDrive))
+            JournalMotion(Feed.RouteEnd, "解除地面追击", journalDrive + "，请求释放原路线");
         journalDrive = "";
 #endif
         if (pvpGround == null) return;
@@ -130,6 +132,9 @@ internal sealed unsafe partial class PvpCombatModule
         internal bool Active => driver != null || trip?.Active == true;
         internal bool OtherTravel => trip?.Active != true && monitor.Busy;
 #if JOURNAL
+        // Drained once by JournalRoute, including on a failed call. A query
+        // alone never sets this marker or establishes a movement source.
+        internal string JournalRequest = "";
         internal string JournalDriver => trip?.Active == true ? "TanLuZhe" : route == null ? "" : selected switch
         {
             NavigationEngine.Sparrow => "Sparrow", NavigationEngine.Navex => "Navex",
@@ -249,6 +254,9 @@ internal sealed unsafe partial class PvpCombatModule
                     duelRoute(player, destination))
                 {
                     trip = new(api);
+#if JOURNAL
+                    JournalRequest = "TanLuZhe";
+#endif
                     var submission = trip.GoTo(territory(), destination);
                     if (submission == PathfinderResult.Running)
                     {
@@ -304,6 +312,9 @@ internal sealed unsafe partial class PvpCombatModule
             route = [.. points];
             // MTR verifies continuous ground on at most ten metres at a time.
             if (selected == NavigationEngine.Realm) FirstSegment(route);
+#if JOURNAL
+            JournalRequest = JournalDriver;
+#endif
             movement = driver.Move(provider, route);
             Observe(movement);
             return Watch(player);

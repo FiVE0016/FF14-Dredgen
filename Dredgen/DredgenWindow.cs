@@ -14,7 +14,9 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
     private static readonly string Version = typeof(DredgenWindow).Assembly.GetName().Version?.ToString() ?? "";
 
     private static readonly HelpTopic[] Topics = ToolboxHelp.Sections.SelectMany(s => s.Topics).ToArray();
-    private enum View { Battle, Favorites, Manual }
+    private enum View { Battle, Favorites, Manual, Guide }
+    private const string GuideTitle = "新手教程";
+    internal StarterGuide? Guide { get; init; }
     private readonly PvpWorldMap worldMap = new()
     {
         ReportCrystalArea = (zone, action) => log?.Information("[水晶大地图] 区域 {Zone}，{Action}。", zone, action),
@@ -41,18 +43,48 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
     private int? transparencyPreview;
     private int previewFrame;
 
-    internal void Open() => open = focus = true;
+    internal void Open()
+    {
+        if (view == View.Guide) LeaveGuide();
+        open = focus = true;
+    }
+
+    internal void OpenGuide()
+    {
+        Navigate(View.Guide);
+        Guide?.Restart();
+        scrollToStart = true;
+        open = focus = true;
+    }
+
+    private void LeaveGuide()
+    {
+        SelectPage(MaintenancePanel.PvpPage.Jobs);
+        scrollToStart = true;
+    }
 
     internal void ToggleQuick() => focusQuick = combat.QuickOpen = !combat.QuickOpen;
 
     internal void OpenTopic(string key)
     {
         var command = key.Trim().ToLowerInvariant();
+        if (command is "guide" or GuideTitle)
+        {
+            OpenGuide();
+            return;
+        }
         if (command == "search" || command.StartsWith("search ", StringComparison.Ordinal))
         {
             Navigate(View.Battle);
             search = key.Trim()[6..].Trim();
             focusSearch = true;
+            Open();
+            return;
+        }
+        if (command == "export")
+        {
+            SelectPage(MaintenancePanel.PvpPage.Stats);
+            scrollToStart = true;
             Open();
             return;
         }
@@ -125,6 +157,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
 
     internal void Draw()
     {
+        if (Guide?.TryAutoOpen() == true) OpenGuide();
         combat.CaptureElixirTyping(ImGui.GetIO().WantTextInput);
         combat.DrawRadarFilePicker();
         var cfg = preferences.Current;
@@ -175,6 +208,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             ToolboxUi.Favorite = DrawFavorite;
             MaintenancePanel.BossStatus = bossStatus;
             if (open) DrawSettings();
+            if (!open && view == View.Guide) LeaveGuide();
             if (combat.QuickOpen) DrawQuick();
         }
         finally
@@ -193,6 +227,14 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
         new("优先攻击喝药者", c => c.PvpPrioritizeElixir ? 1 : 0, (c, v) => c.PvpPrioritizeElixir = v != 0, 1),
         new("追击喝药者", c => c.PvpPursueElixir ? 1 : 0, (c, v) => c.PvpPursueElixir = v != 0, 1),
         new("跟随集火", c => c.PvpFocusFire ? 1 : 0, (c, v) => c.PvpFocusFire = v != 0, 1),
+        new("收刀时也自动循环", c => c.PvpWhileSheathed ? 1 : 0, (c, v) => c.PvpWhileSheathed = v != 0, 1),
+        new("斩杀判断", c => c.PvpExecute ? 1 : 0, (c, v) => c.PvpExecute = v != 0, 1),
+        new("智能集火", c => c.PvpSmartFocus ? 1 : 0, (c, v) => c.PvpSmartFocus = v != 0, 1),
+        new("爆发时机", c => c.PvpSmartBurst ? 1 : 0, (c, v) => c.PvpSmartBurst = v != 0, 1),
+        new("极限技时机", c => c.PvpSmartLimit ? 1 : 0, (c, v) => c.PvpSmartLimit = v != 0, 1),
+        new("血量骤降时提前防御", c => c.PvpBurstGuard ? 1 : 0, (c, v) => c.PvpBurstGuard = v != 0, 1),
+        new("预测防御", c => c.PvpPredictGuard ? 1 : 0, (c, v) => c.PvpPredictGuard = v != 0, 1),
+        new("机工士全部攻击", c => c.PvpMachinistAllAttacks ? 1 : 0, (c, v) => c.PvpMachinistAllAttacks = v != 0, 1),
         new("智能斩杀", c => c.PvpSmartFinisher ? 1 : 0, (c, v) => c.PvpSmartFinisher = v != 0, 1),
         new("地天保护", c => c.PvpChitenProtection ? 1 : 0, (c, v) => c.PvpChitenProtection = v != 0, 1),
         new("保持目标点", c => c.PvpHoldObjective ? 1 : 0, (c, v) => c.PvpHoldObjective = v != 0, 1),
@@ -217,7 +259,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
             {
                 Save(change);
                 return saveError == null;
-            }, "包含自动位移和追击。保留启动开关、按键、地图位置及自定义音效。");
+            }, "包含收刀输出、自动位移和追击。保留自动极限技总开关、启动开关、按键、地图位置及音效。");
             DrawThemePicker();
             var cfg = preferences.Current;
             (colorEditor ??= new()).Draw(cfg.UiColors, cfg.InterfaceTheme, colors => Save(c => c.UiColors = colors));
@@ -316,6 +358,7 @@ internal sealed partial class DredgenWindow(ToolboxPreferences preferences, PvpC
         {
             if (!visible) return;
             MaintenancePanel.DrawPvpQuick(combat);
+            if (ImGui.Button("导出单场匿名记录", new Vector2(-1, 0))) OpenTopic("export");
             if (ImGui.Button("打开详细设置", new Vector2(-ToolboxHelp.InlineWidth - 1, 0))) { Navigate(View.Battle); Open(); }
             ToolboxHelp.Inline(ToolboxHelp.QuickPanel);
         }

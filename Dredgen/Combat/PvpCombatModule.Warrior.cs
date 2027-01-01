@@ -59,7 +59,7 @@ internal sealed unsafe partial class PvpCombatModule
     private bool TryWarriorLimit(ActionManager* manager, IPlayerCharacter player, ulong visible, long now, out Plan plan)
     {
         plan = default;
-        if (!Preferences.Current.PvpWarriorLimit || !InPvpFight || now < nextScream ||
+        if (!Preferences.Current.PvpAutoLimit || !Preferences.Current.PvpWarriorLimit || !InPvpFight || now < nextScream ||
             (rejectedAction == War.Scream && now < retryRejected) ||
             LimitBreakController.Addresses.Instance.Value == 0) return false;
         var gauge = LimitBreakController.Instance();

@@ -84,7 +84,7 @@ internal sealed unsafe partial class PvpCombatModule
     {
         var applied = CastProc.None;
         adjusted = ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null
-            ? DailyTiming.GetAdjustedCastTime(ActionType.Action, id, true, &applied) : -1;
+            ? ActionManager.GetAdjustedCastTime(ActionType.Action, id, true, &applied) : -1;
         proc = applied;
         sketch = id is >= 39200 and <= 39204 && objects.LocalPlayer is { } player &&
             player.StatusList.Any(static s => s.StatusId == 4324);

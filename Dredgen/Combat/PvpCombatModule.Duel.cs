@@ -68,7 +68,7 @@ internal sealed unsafe partial class PvpCombatModule
         {
             var opponent = ReadOpponent();
             duel = new(opponent, condition[ConditionFlag.InDuelingArea],
-                daily.Ready && !daily.Maintenance && client.IsPvP && CanAttackOpponent(opponent));
+                client.IsPvP && CanAttackOpponent(opponent));
         }
 
         var desired = scene.Observe(zone, client.IsPvPExcludingDen, duel);

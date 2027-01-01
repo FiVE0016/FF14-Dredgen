@@ -174,15 +174,41 @@ internal sealed unsafe partial class PvpCombatModule
         return false;
     }
 
+    // A transformed combo step can expire before the statuses or combo timer
+    // catch up. Give the real base chain a chance on the nearest clear contact,
+    // including before combat starts and with no visible target selected.
+    private bool TryOpeningStrike(ActionManager* manager, Field f, ReadOnlySpan<uint> self)
+    {
+        if (!AutomaticOffense || f.Gcd > 0 || waitingForTurn ||
+            (f.OpenTarget ?? f.AttackOpenTarget) is not { } contact) return false;
+        var basic = PvpTargetPolicy.BasicAttack(f.Job);
+        var step = Full.Step(f.Job, manager->Combo.Action, manager->Combo.Timer);
+        var first = AdjustJobAction(manager, f.Job, step == 0 ? basic : step);
+        if (TryContactAttack(manager, f, self, first, contact) || waitingForTurn) return true;
+        if (step == 0 || step == basic) return false;
+        var starter = AdjustJobAction(manager, f.Job, basic);
+        return starter != first && TryContactAttack(manager, f, self, starter, contact);
+    }
+
+    private bool TryContactAttack(ActionManager* manager, Field f, ReadOnlySpan<uint> self, uint id,
+        IPlayerCharacter contact)
+    {
+        if (!Full.IsBasic(f.Job, id) || data.GetExcelSheet<Skill>().GetRowOrDefault(id) is not
+                { ActionCategory.RowId: 2 or 3, IsRoleAction: false } row ||
+            !DirectHostile(row) || DirectedEdge(f.Player, contact) > ProbeRange(row.Range)) return false;
+        return TryOffensiveButton(manager, f, self, id, openingOn: contact.GameObjectId);
+    }
+
     private bool TryOffensiveButton(ActionManager* manager, Field f, ReadOnlySpan<uint> self, uint id,
         bool limit = false, ulong executeOn = 0, bool selectedOnly = false, AttackPass pass = AttackPass.Normal, ulong buildOn = 0,
-        IPlayerCharacter? danceOn = null, ulong markOn = 0)
+        IPlayerCharacter? danceOn = null, ulong markOn = 0, ulong openingOn = 0)
     {
         if (data.GetExcelSheet<Skill>().GetRowOrDefault(id) is not { } row || !CanTry(manager, f, row) ||
             !limit && (PvpAllLimits.IsLimit(id) || row.ActionCategory.RowId == 15)) return false;
         if (pass != AttackPass.Normal && (!row.CanTargetHostile || row.TargetArea || row.AffectsPosition ||
             PvpDisplacementCatalog.Get(id).IsMovement || Full.Retreat(id) ||
             PvpExecution.Estimate(id, self, client.TerritoryType) <= 0)) return false;
+        if (id == PvpPaladinPolicy.Sheltron && !OffensiveSheltronReady(f, self)) return false;
         if (id == PvpMachinistPolicy.Analysis)
             return TryMachinistAnalysis(manager, f, self);
         var elixirOnly = pass == AttackPass.Elixir;
@@ -245,10 +271,11 @@ internal sealed unsafe partial class PvpCombatModule
             // Probe without turning until the resolved action is actually usable.
             enemy = Choose(f.Player, row, f.Visible, true, probe: true, opening: true,
                 skipGuard: !limit && !PvpMitigation.BypassesGuard(id), frontlinePull: pull, fullAttack: true,
-                only: pursuitTarget != 0 ? pursuitTarget : danceOn?.GameObjectId ?? (markOn != 0 ? markOn : selectedOnly || pullTarget != null ? f.Visible : buildOn != 0 ? buildOn : executeOn),
+                only: openingOn != 0 ? openingOn : pursuitTarget != 0 ? pursuitTarget : danceOn?.GameObjectId ??
+                    (markOn != 0 ? markOn : selectedOnly || pullTarget != null ? f.Visible : buildOn != 0 ? buildOn : executeOn),
                 limitField: limit ? f : null,
                 elixirOnly: elixirOnly);
-            if (enemy == null && danceOn == null && markOn == 0 && executeOn == 0 && buildOn == 0 && !pull && !limit && !PvpMitigation.BypassesGuard(id) && !row.AffectsPosition)
+            if (enemy == null && openingOn == 0 && danceOn == null && markOn == 0 && executeOn == 0 && buildOn == 0 && !pull && !limit && !PvpMitigation.BypassesGuard(id) && !row.AffectsPosition)
                 enemy = Choose(f.Player, row, f.Visible, true, probe: true, opening: true, fullAttack: true,
                     only: selectedOnly ? f.Visible : pursuitTarget,
                     elixirOnly: elixirOnly);

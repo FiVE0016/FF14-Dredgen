@@ -16,6 +16,13 @@ internal static class GuardianLinkTests
         bool Pass(Link link) => link.Allows(Vector3.Zero, safe, 1);
         check(Link.Protecting == 1300 && Link.Protected == 1301 && Link.MaxDistance == 10,
             "CN Guardian paired statuses and link range");
+        check(Link.RescueTargets(0, false, ally) == (0UL, (ulong)ally) &&
+            Link.RescueTargets(other, true, ally) == (0UL, (ulong)ally) &&
+            Link.RescueTargets(other, false, ally) == ((ulong)other, 0UL),
+            "Guardian prefers focus without replacing an explicitly selected ally");
+        check(Link.RescueTargets(0, false, 0xE0000000) == (0UL, 0UL) &&
+            Link.RescueTargets(0xE0000000, false, ally) == (0UL, (ulong)ally),
+            "empty focus falls back to normal party ranking");
         check(Link.Applies(Pld.Job, Pld.Intervene, true) && !Link.Applies(Pld.Job, Pld.Intervene, false),
             "only automatically chosen PLD attacks, not a manual Intervene");
         check(!Link.Applies(Pld.Job, Pld.Guardian, true) && !Link.Applies(Pld.Job, Pld.Holy, true) &&

@@ -55,6 +55,10 @@ internal static partial class BattleArchive
 
     private static readonly Regex Opening=new(@"\A区域 ([0-9]{1,5})，职业 ([0-9]{1,2})\z",RegexOptions.CultureInvariant);
     private static readonly Regex Lookup=new(@"(技能|职业) ([0-9]{1,5})(?![0-9])",RegexOptions.CultureInvariant);
+    // Keep movement diagnostics out of the battle index, totals and ZIP alike.
+    private static bool LocalMotion(JournalRow row) =>
+        row.Action?.StartsWith("移动·",StringComparison.Ordinal)==true;
+
     private static JournalRow[] ReadPage(FileInfo page)
     {
         if((File.GetAttributes(page.FullName)&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
@@ -77,7 +81,7 @@ internal static partial class BattleArchive
             { unreadable++;continue; }
             foreach(var row in items)
             {
-                if(row is not {Owner:"Dredgen"} || !Guid.TryParseExact(row.Trip,"N",out _)) continue;
+                if(row is not {Owner:"Dredgen"} || LocalMotion(row) || !Guid.TryParseExact(row.Trip,"N",out _)) continue;
                 if(!sessions.TryGetValue(row.Trip,out var session)) sessions.Add(row.Trip,session=new());
                 session.Add(file,row);
             }
@@ -92,7 +96,7 @@ internal static partial class BattleArchive
     internal static string Write(string directory,Choice match,Labels names)
     {
         var rows=match.Pages.SelectMany(ReadPage)
-            .Where(r=>r is {Owner:"Dredgen"} && r.Trip==match.Trip)
+            .Where(r=>r is {Owner:"Dredgen"} && r.Trip==match.Trip && !LocalMotion(r))
             .OrderBy(r=>r.At).ThenBy(r=>r.Action==match.Kind?-1:r.Action==match.Result?1:0).ToArray();
         if(rows.Length!=match.Count || rows.Length<2 || rows[0].At!=match.Start ||
             rows[^1].At!=match.End || rows[0].Action!=match.Kind || rows[^1].Action!=match.Result ||
@@ -102,14 +106,26 @@ internal static partial class BattleArchive
 
         var events=new List<Event>();
         var skills=new List<string>();
-        int omissions=0;
+        int omissions=0, decisions=0, effects=0;
+        long observedHeal=0;
         foreach(var row in rows)
         {
             if(!KnownEvents.Contains(row.Action)) { omissions++;continue; }
             var detail=Details(row,names,out bool omitted);
             if(omitted) omissions++;
-            if(row.Action=="本场技能统计" && !omitted) skills.Add(detail);
-            events.Add(new(checked((int)(row.At-match.Start)),row.Action,Source(row.Source),detail,row.Fault));
+            if(row.Action=="自愈判断")
+            {
+                if(omitted) continue;
+                decisions++;
+            }
+            if(!omitted && ObservedRecuperate(row) is > 0 and var amount)
+            {
+                effects++;
+                observedHeal+=amount;
+            }
+            var source=EventSource(row);
+            if(row.Action=="本场技能统计" && !omitted && source=="DREDGEN") skills.Add(detail);
+            events.Add(new(checked((int)(row.At-match.Start)),row.Action,source,detail,row.Fault));
         }
         var timeline=new Timeline(1,match.Kind,names.Map,names.Jobs.GetValueOrDefault(match.Job,"未知职业"),
             match.Result,(int)(match.End-match.Start),omissions,events.ToArray());
@@ -117,10 +133,25 @@ internal static partial class BattleArchive
             .AppendLine("DREDGEN · 单场战斗记录")
             .AppendLine($"{timeline.Battle} · {timeline.Map} · {timeline.Job} · {timeline.Result}")
             .AppendLine($"时长 {TimeSpan.FromMilliseconds(timeline.DurationMs):hh\\:mm\\:ss}，导出 {events.Count} 条事件。")
-            .AppendLine(events[^1].Detail)
-            .AppendLine().AppendLine("自动操作统计");
+            .AppendLine().AppendLine("DREDGEN 技能统计（自动与一键合计）");
+        if(events[^1].Source=="DREDGEN") summary.AppendLine(events[^1].Detail);
         if(skills.Count==0) summary.AppendLine("此记录没有逐技能结算表，详见时间线。");
         foreach(string skill in skills) summary.AppendLine(skill);
+        var inputs=events.Where(e=>e.Type is "外部技能" or "外部位移" or "辅助位移").GroupBy(e=>e.Source);
+        var panel=events.Count(e=>e.Source=="玩家输入" && e.Type is "面板操作" or "手动标记");
+        if(panel>0 || inputs.Any())
+        {
+            summary.AppendLine().AppendLine("其他操作抽样");
+            if(panel>0) summary.AppendLine($"玩家面板操作与标记 {panel} 条。");
+            foreach(var group in inputs) summary.AppendLine($"技能与位移（{group.Key}）抽样 {group.Count()} 条。");
+            summary.AppendLine("抽样条数不代表实际按键次数。来源未明的动作无法区分玩家与其他插件。");
+        }
+        if(decisions!=0 || effects!=0)
+        {
+            summary.AppendLine().AppendLine($"自愈判断抽样 {decisions} 条，原因与结果见时间线。")
+                .AppendLine(effects==0 ? "未观测到自愈效果数值。" : $"自愈效果回执 {effects} 条，观测合计 {observedHeal}。")
+                .AppendLine("效果值不等于体力净增量。未观测到数值不能判定治疗为零。");
+        }
         summary.AppendLine().AppendLine("timeline.json 以开场为零点，ElapsedMs 表示经过的毫秒数。")
             .AppendLine("仅含本机可见的抽样与汇总。伤害效果不代表实际扣血。中途换区、退出或重载可能截断对局。")
             .AppendLine($"已忽略 {omissions} 条无法识别的事件或详情。未附角色、账号、服务器、坐标、实际时间和原始日志。");

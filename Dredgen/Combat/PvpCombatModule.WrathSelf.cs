@@ -29,7 +29,7 @@ internal sealed unsafe partial class PvpCombatModule
             if (map == null || condition[ConditionFlag.Jumping] || condition[ConditionFlag.Jumping61]) return false;
             stationary = !map->IsPlayerMoving;
             if (!stationary && row.Cast100ms > 0 && ActionManager.MemberFunctionPointers.GetAdjustedCastTime != null)
-                instant = DailyTiming.GetAdjustedCastTime(ActionType.Action, id, applyProcs: true) == 0;
+                instant = ActionManager.GetAdjustedCastTime(ActionType.Action, id, true) == 0;
         }
         Span<uint> buffer = stackalloc uint[64];
         var own = buffer[..CopyStatuses(player, buffer)];

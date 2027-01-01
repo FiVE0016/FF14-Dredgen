@@ -210,7 +210,6 @@ internal sealed unsafe partial class PvpCombatModule
             // snapshot and all automatic consumers stay disabled in this mode.
             var passive = !RotationEnabled;
             if (passive && !sound && !monitor || disposed || completed || !client.IsLoggedIn || !InPvpFight ||
-                !daily.Ready || daily.Maintenance ||
                 !(monitor || cfg.PvpEnemyWatch || cfg.PvpRadar || cfg.PvpPredictGuard || cfg.PvpRetreat || cfg.PvpSmartBurst ||
                   ExecutionDefenseEnabled || cfg.PvpFocusDefense || cfg.PvpRecoveryBudget ||
                   cfg.PvpTeamAssist || cfg.PvpResourceRead || cfg.PvpComboFollow || cfg.PvpSmartFinisher ||

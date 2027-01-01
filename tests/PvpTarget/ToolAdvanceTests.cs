@@ -35,9 +35,15 @@ internal static class ToolAdvanceTests
         check(Trade() && !Trade(false) && !Trade(cap: false) && !Trade(analysis: true) &&
             !Trade(focused: true) && !Trade(retreat: true) && !Trade(hp: 50) &&
             !Trade(wildfire: true) && !Trade(heat: true), "do not force trades during danger or burst");
-        check(Tools.SaveAnalysis(Mch.Bio, true, 1, false) && Tools.SaveAnalysis(Mch.Bio, true, 2, true) &&
-            !Tools.SaveAnalysis(Mch.Bio, true, 2, false) && !Tools.SaveAnalysis(Mch.Bio, false, 1, true) &&
-            !Tools.SaveAnalysis(Mch.Anchor, true, 1, true) && !Tools.SaveAnalysis(Mch.Drill, true, 1, true),
-            "reserve last Analysis or save when fast cycling without changing other tools");
+        check(Tools.SaveAnalysis(Mch.Bio, true) && !Tools.SaveAnalysis(Mch.Bio, false) &&
+            !Tools.SaveAnalysis(Mch.Anchor, true) && !Tools.SaveAnalysis(Mch.Drill, true) &&
+            !Tools.SaveAnalysis(Mch.Saw, true), "reserve even a second Analysis charge while cycling Bio");
+        check(Tools.Ready(1, false, [3151]) && Tools.Ready(1, false, [3151, 3158]) &&
+            !Tools.Ready(0, false, [3151, 3158]) && !Tools.Ready(3, false, [3151]) &&
+            !Tools.Ready(1, false, [3151, 3149]) && !Tools.Ready(1, false, [3151, 2018]) &&
+            Tools.Ready(2, true, [3151, 3149]), "take a brief nearby opportunity without preempting a burst");
+        check(Tools.Enabled(true, true, true, true, Mch.Job, Mch.Bio, [3150, 3151]) &&
+            !Tools.Enabled(true, true, true, true, Mch.Job, Mch.Anchor, [3151, 3152]),
+            "overlapping statuses still require the native Bio button");
     }
 }
